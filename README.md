@@ -44,9 +44,19 @@ cd osint-workbench
 python3 -B -m unittest discover -s tests -v
 ```
 
-**Validation de développement :** 23 tests automatisés réussis, cycle gocryptfs sur données fictives et autocontrôle du paquet portable reconstruit réussis ([bilan détaillé](docs/TESTS.md)). Le test graphique reste à effectuer.
+**Validation de développement :** 27 tests automatisés réussis, cycle gocryptfs sur données fictives et autocontrôle du paquet portable réussis ([bilan détaillé](docs/TESTS.md)). Le mode de démonstration a démarré dans Firefox isolé. Un test de navigation Firefox automatisé valide les formulaires natifs (création, ouverture, fermeture) et le Wiki ; la validation visuelle manuelle reste à confirmer.
 
 Les tests unitaires et HTTP/TLS utilisent des données fictives et des certificats temporaires. Ils n'utilisent ni un profil personnel ni des coffres existants. Pour démarrer une instance de développement, tester le chiffrement ou préparer le paquet, lire [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+### Démonstration graphique
+
+Après construction du paquet (voir [Développement](docs/DEVELOPMENT.md)) :
+
+```bash
+./dist/Enquetes-x86_64.run --demo
+```
+
+Le mode démonstration utilise un profil Firefox éphémère, un HOME de test et des coffres simulés en mémoire. Utiliser uniquement la phrase de passe fictive `demo`. Aucun chiffrement, montage ou stockage de données d'enquête n'est effectué par le simulateur. Fermer la fenêtre pour terminer. Ne pas confondre ce mode avec le lancement normal ni avec le contrôle gocryptfs réel `--check`.
 
 ## 04 / Organisation
 

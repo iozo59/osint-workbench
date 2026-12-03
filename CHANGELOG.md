@@ -1,5 +1,16 @@
 # Historique
 
+## 0.1.0-dev — correction des formulaires Firefox (2026-12-03)
+
+- Correction du conflit entre Referrer-Policy no-referrer et le contrôle strict Origin sur les navigations POST ; adoption de same-origin, sans accepter les origines nulles ou étrangères.
+- Ajout du test de régression utilisant un vrai Firefox temporaire en mode sans fenêtre. Les formulaires natifs et le Wiki passent ; 27 tests unitaires/HTTP réussis.
+
+## 0.1.0-dev — démonstration graphique (2026-12-03)
+
+- Mode --demo avec coffres fictifs en mémoire, bandeau explicite, limites et profil Firefox éphémère.
+- Tests du simulateur sans appel à la CLI ; 26 tests automatisés réussis.
+- Paquet reconstruit et autocontrôle réel réussi. Fenêtre Firefox ouverte et titre de la page Coffres vérifié sous Sway ; essai manuel complet restant.
+
 ## 0.1.0-dev — durcissement et construction portable (2026-12-03)
 
 - Connexions concurrentes bornées, opérations de coffres sérialisées et validation HTTP renforcée.

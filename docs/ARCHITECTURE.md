@@ -27,6 +27,10 @@ flowchart TD
 
 Le code historique conserve les noms des modules et chemins d'exécution pour limiter les régressions. Le serveur borne à huit les connexions traitées en parallèle et sérialise les opérations de coffre ; le navigateur et le serveur restent deux frontières de confiance distinctes. La modularisation en composants supplémentaires se fera au moment des nouvelles fonctionnalités, avec des tests.
 
+## Mode démonstration
+
+`src/web/demo.py` fournit un backend de simulation sélectionné uniquement par `--demo`. Il conserve au maximum 20 identifiants fictifs en mémoire et réutilise le rendu du module Coffres. Aucun accès aux fichiers d'investigation ni appel à la CLI. Le lanceur portable sélectionne un HOME temporaire et un profil Firefox distinct. Les routes et protections HTTP restent les mêmes.
+
 ## Données
 
 Le code source ne contient aucune donnée d'investigation. Le stockage de la CLI utilise le dossier Investigations du HOME de l'utilisateur courant (mode 0700) et les montages utilisent XDG_RUNTIME_DIR/enquetes. Le mode de développement et les tests utilisent des répertoires jetables distincts. Les clés TLS restent dans un dossier privé hors dépôt, indiqué par ENQUETES_TLS_DIR ; les paramètres locaux ne sont pas des valeurs versionnées.

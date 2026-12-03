@@ -169,7 +169,7 @@ def check_web(origin, work, env):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
 
 
-def run(check):
+def run(check, demo=False):
     if missing := [name for name in REQUIRED if shutil.which(name) is None]:
         raise RuntimeError("Commandes manquantes – " + ", ".join(missing))
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
@@ -181,19 +181,21 @@ def run(check):
         profile.mkdir(parents=True)
         make_credentials(work, profile)
         browser = sandbox_browser(work, runtime, os.environ["WAYLAND_DISPLAY"])
-        home = work / "test-home" if check else Path.home()
+        home = work / "test-home" if check or demo else Path.home()
         root = home / "Investigations"
         root.mkdir(mode=0o700, parents=True, exist_ok=True)
         if root.is_symlink() or root.stat().st_uid != os.getuid() or stat.S_IMODE(root.stat().st_mode) != 0o700:
             raise RuntimeError("Le dossier ~/Investigations doit être privé et appartenir à ton compte.")
         env = dict(os.environ, HOME=str(home), ENQUETES_PORT="0", ENQUETES_TLS_DIR=str(work),
                    ENQUETES_GOCRYPTFS=str(APP / "gocryptfs"), ENQUETES_PORTABLE="1")
-        if check:
+        if check or demo:
             test_runtime = work / "test-runtime"
             test_runtime.mkdir()
             env["XDG_RUNTIME_DIR"] = str(test_runtime)
-        with subprocess.Popen([sys.executable, "-B", str(APP / "web/server.py")],
-                              env=env, stdout=subprocess.PIPE, text=True) as server:
+        server_args = [sys.executable, "-B", str(APP / "web/server.py")]
+        if demo:
+            server_args.append("--demo")
+        with subprocess.Popen(server_args, env=env, stdout=subprocess.PIPE, text=True) as server:
             try:
                 if not select.select([server.stdout], [], [], 8)[0]:
                     raise RuntimeError("Le serveur local ne répond pas.")
@@ -211,8 +213,11 @@ def run(check):
                     print("HTTPS avec certificat client, création et Wiki vérifiés dans un HOME vierge.")
                 else:
                     (work / "client.key").unlink()
+                    app_name = "iozo-workbench-demo" if demo else "enquetes-portable"
+                    if demo:
+                        print("IOZO Workbench — démonstration en mémoire, phrase de passe demo.", flush=True)
                     command([*browser, "-no-remote", "-profile", "/home/enquetes/profile",
-                             "--class", "enquetes-portable", "--name", "enquetes-portable",
+                             "--class", app_name, "--name", app_name,
                              "-new-window", origin + "/"])
             finally:
                 with contextlib.suppress(ProcessLookupError):
@@ -225,10 +230,10 @@ def run(check):
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] not in ([], ["--check"]):
-            raise RuntimeError("Option attendue : --check")
+        if sys.argv[1:] not in ([], ["--check"], ["--demo"]):
+            raise RuntimeError("Option attendue : --check ou --demo")
         os.umask(0o077)
-        run(check=sys.argv[1:] == ["--check"])
+        run(check=sys.argv[1:] == ["--check"], demo=sys.argv[1:] == ["--demo"])
     except KeyError as error:
         raise SystemExit(f"Enquêtes : variable de session absente ({error.args[0]}).")
     except (OSError, RuntimeError, subprocess.SubprocessError) as error:

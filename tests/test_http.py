@@ -80,7 +80,7 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"Fixture uniquement", body)
         self.assertEqual(headers["Cache-Control"], "no-store")
-        self.assertEqual(headers["Referrer-Policy"], "no-referrer")
+        self.assertEqual(headers["Referrer-Policy"], "same-origin")
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
         self.assertIn("default-src 'none'", headers["Content-Security-Policy"])
 
@@ -95,6 +95,16 @@ class HTTPTests(unittest.TestCase):
         self.agir.reset_mock()
         self.assertEqual(self.post(origin="https://example.invalid")[0], 403)
         self.assertEqual(self.post(csrf="invalide")[0], 403)
+        self.agir.assert_not_called()
+
+    def test_refuse_null_or_missing_origin(self):
+        self.agir.reset_mock()
+        self.assertEqual(self.post(origin="null")[0], 403)
+        data = urlencode({"csrf": server.CSRF, "id": "TEMOIN", "operation": "creer",
+                          "phrase": "fixture", "confirmation": "fixture"})
+        self.assertEqual(self.request("/coffres", "POST", data, {
+            "Content-Type": "application/x-www-form-urlencoded",
+        })[0], 403)
         self.agir.assert_not_called()
 
     def test_type_et_operation_invalides(self):

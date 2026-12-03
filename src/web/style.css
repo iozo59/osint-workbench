@@ -39,3 +39,8 @@ nav a:hover,nav a[aria-current="page"]{background:#2d2940;color:var(--accent)}
 .fiche code{display:inline}
 @media(max-width:690px){.creation form{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){.creation form{grid-template-columns:minmax(0,1fr)}}
+
+.demo{border-color:var(--accent);border-left-width:4px}
+.demo strong{color:var(--accent)}
+.demo p{margin:4px 0 0}
+.demo code{display:inline}

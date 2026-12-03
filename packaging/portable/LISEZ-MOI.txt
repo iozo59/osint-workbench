@@ -21,6 +21,14 @@ L'option --check vérifie le fonctionnement avec un coffre jetable.
 
     ./Enquetes-x86_64.run --check
 
+Mode de démonstration graphique :
+
+    ./Enquetes-x86_64.run --demo
+
+Coffres fictifs en mémoire, sans chiffrement ni montage. Phrase de passe
+de simulation : demo. Ne jamais saisir de vraie phrase de passe.
+Les données fictives disparaissent à la fermeture de la fenêtre.
+
 Logiciels tiers
 Firefox 160.0.1 (Mozilla Public License et licences détaillées dans about:license).
 Code source : https://archive.mozilla.org/pub/firefox/releases/160.0.1/source/

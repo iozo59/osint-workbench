@@ -4,12 +4,12 @@ umask 077
 
 case "${1-}" in
     -h|--help)
-        printf '%s\n' 'Enquêtes portable • Linux x86_64 et Wayland' \
-          'Exécuter ce fichier pour ouvrir Enquêtes. Utiliser --check pour tester sans ses propres coffres.'
+        printf '%s\n' 'IOZO Workbench portable • Linux x86_64 et Wayland' \
+          '--check : autocontrôle ; --demo : interface de simulation, coffres fictifs.'
         exit 0
         ;;
-    ""|--check) ;;
-    *) printf '%s\n' 'Utilisation : Enquetes-x86_64.run [--check]' >&2; exit 1 ;;
+    ""|--check|--demo) ;;
+    *) printf '%s\n' 'Utilisation : Enquetes-x86_64.run [--check|--demo]' >&2; exit 1 ;;
 esac
 [[ $# -le 1 ]] || exit 1
 [[ "$(uname -m)" == x86_64 ]] || { printf '%s\n' 'Cette version nécessite Linux x86_64.' >&2; exit 1; }

@@ -49,3 +49,35 @@ La compilation du paquet portable, le test graphique dans Firefox, l'audit appro
 | Audit exhaustif et publication binaire | Non réalisés |
 
 Le premier test de saturation avait échoué car un thread de la requête précédente n'avait pas encore libéré sa place ; l'attente bornée et la libération des places acquises ont corrigé le test. La suite suivante a réussi. Le contrôle de signature utilise une empreinte vérifiée dans la publication Mozilla du 10 août 2026, malgré l'absence de confiance Web of Trust dans le trousseau temporaire. Ces contrôles authentifient les archives selon les clés et empreintes retenues ; ils ne démontrent pas l'absence de vulnérabilité des versions utilisées.
+
+## Démonstration graphique — 2026-12-03
+
+| Contrôle | Résultat |
+|---|---|
+| Tests automatisés | 26/26, aucun ignoré |
+| Simulation : création, ouverture, fermeture et entrées invalides | OK |
+| Simulation : plafond de 20 coffres et nouvel état vierge | OK |
+| Simulation : aucun appel à la CLI, vérifié par mock | OK |
+| Paquet portable reconstruit et empreintes | OK |
+| Mode --check (mTLS et coffre témoin réel jetable) | OK |
+| Lancement --demo et fenêtre Firefox dédiée | OK, titre Coffres · IOZO Workbench constaté dans Sway |
+| Service installé historique | Actif, PID inchangé |
+| Rendu détaillé et interactions manuelles | À confirmer par l'utilisateur |
+
+Firefox a émis un avertissement concernant le bus d'accessibilité D-Bus, non disponible dans le bac à sable. Le titre de la page a ensuite été constaté ; l'accessibilité complète n'a pas été vérifiée. Le mode --demo simule les états des coffres et ne constitue pas un test de chiffrement. Aucun tag ni déploiement.
+
+## Régression des formulaires Firefox — 2026-12-03
+
+Lors de l'essai utilisateur, le formulaire POST /coffres a renvoyé 403. Le test `tests/smoke_browser.py` reproduit le problème dans un vrai Firefox avec profil éphémère : Origin vaut null avec Referrer-Policy no-referrer. Selon le [standard Fetch](https://fetch.spec.whatwg.org/#origin-header) et la [documentation MDN](https://developer.mozilla.org/fr/docs/Web/HTTP/Reference/Headers/Referrer-Policy#effet_sur_len-t%C3%AAte_origin), cette politique affecte les navigations de formulaires HTML. Références consultées le 2026-12-03.
+
+Correctif : Referrer-Policy same-origin. Le contrôle exact de Host et Origin et le jeton CSRF restent obligatoires ; aucune origine nulle, absente ou étrangère n'est acceptée.
+
+| Test après correction | Résultat |
+|---|---|
+| Tests unitaires / HTTP / simulation | 27/27 |
+| Origine null ou absente | 403, aucun appel au backend |
+| Firefox : envoi du formulaire natif | Origin locale, accepté |
+| Firefox : déverrouillage puis verrouillage du coffre simulé | OK |
+| Firefox : création de coffre simulé et consultation Wiki | OK |
+
+Le test navigateur est effectué sans fenêtre avec le bundle local de confiance, des données fictives et des certificats temporaires. Il vérifie les interactions, pas le rendu visuel ; la validation manuelle reste à confirmer. Les protections TLS et CSRF n'ont pas été désactivées.

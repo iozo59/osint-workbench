@@ -27,7 +27,8 @@ Les versions ci-dessous sont des objectifs et non des annonces de disponibilité
 - [x] Revoir les frontières de confiance et limiter les connexions et opérations simultanées ; limites résiduelles documentées.
 - [ ] Valider le durcissement du service installé lors d'une migration séparée ; l'isolation du serveur et les plafonds de ressources du système restent à approfondir.
 - [x] Construire une distribution portable et exécuter son autocontrôle avec vérification cryptographique des archives.
-- [ ] Vérifier les versions des dépendances avant release et tester visuellement l'interface Firefox.
+- [x] Ajouter un mode graphique de démonstration sans données réelles ; démarrage de la fenêtre Firefox vérifié.
+- [ ] Vérifier les versions des dépendances avant release et terminer le test manuel de l'interface Firefox.
 - [ ] Vérifier la licence et les fichiers à publier ; créer un tag seulement après validation.
 
 ## Conditions avant 0.2.0

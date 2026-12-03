@@ -63,8 +63,9 @@ def formulaire_creation(csrf):
 </form></section>"""
 
 
-def contenu(csrf):
-    dossiers = liste()
+def contenu(csrf, dossiers=None, demonstration=False):
+    if dossiers is None:
+        dossiers = liste()
     creation = formulaire_creation(csrf)
     if not dossiers:
         return creation + '<section class="vide"><h2>Aucun coffre</h2></section>'
@@ -86,8 +87,12 @@ def contenu(csrf):
                            f'<input type="hidden" name="csrf" value="{csrf}">'
                            f'<input type="hidden" name="id" value="{nom}">'
                            f'{formulaire}</form>')
-        chemin = (f'<code>{escape(str(Path(os.environ["XDG_RUNTIME_DIR"]) / "enquetes" / identifiant))}</code>'
-                  if classe else "")
+        chemin = ""
+        if classe:
+            if demonstration:
+                chemin = '<code>Aucun montage réel — simulation.</code>'
+            else:
+                chemin = f'<code>{escape(str(Path(os.environ["XDG_RUNTIME_DIR"]) / "enquetes" / identifiant))}</code>'
         lignes.append(f'<article class="coffre"><div><h2>{nom}</h2>'
                       f'<p class="statut {classe}">{etat}</p>{chemin}</div>{formulaire}</article>')
     return creation + '<section class="liste" aria-label="Coffres existants">' + "".join(lignes) + '</section>'

@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Real Firefox form-submission smoke test (local demo, no real vaults)."""
+import argparse
+import contextlib
+import json
+import os
+from pathlib import Path
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "src/web"), str(ROOT / "packaging/portable")]
+import server
+import demarrer
+
+
+class Marionette:
+    """Small client for the Firefox test-only Marionette framing protocol."""
+
+    def __init__(self, sock):
+        self.sock = sock
+        self.stream = sock.makefile("rb")
+        self.sequence = 0
+        self.receive()
+
+    def receive(self):
+        prefix = bytearray()
+        while True:
+            char = self.stream.read(1)
+            if char == b":":
+                break
+            if not char or not char.isdigit() or len(prefix) >= 8:
+                raise RuntimeError("Invalid Marionette frame")
+            prefix.extend(char)
+        return json.loads(self.stream.read(int(prefix)))
+
+    def call(self, name, **params):
+        self.sequence += 1
+        data = json.dumps([0, self.sequence, name, params]).encode()
+        self.sock.sendall(str(len(data)).encode() + b":" + data)
+        message = self.receive()
+        if message[:2] != [1, self.sequence] or message[2] is not None:
+            raise RuntimeError(f"{name}: {message[2]}")
+        return message[3]
+
+    def click(self, selector):
+        result = self.call("WebDriver:FindElement", using="css selector", value=selector)
+        element = result.get("value", result)["element-6066-11e4-a52e-4f735466cecf"]
+        self.call("WebDriver:ElementClick", id=element)
+
+    def type(self, selector, text):
+        result = self.call("WebDriver:FindElement", using="css selector", value=selector)
+        element = result.get("value", result)["element-6066-11e4-a52e-4f735466cecf"]
+        self.call("WebDriver:ElementSendKeys", id=element, text=text)
+
+    def html(self):
+        return self.call("WebDriver:GetPageSource")["value"]
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--firefox-dir", required=True, type=Path)
+    args = parser.parse_args()
+    firefox = args.firefox_dir.resolve(strict=True)
+    if os.getuid() == 0 or not (firefox / "firefox").is_file():
+        parser.error("Use an unprivileged user and a trusted Firefox bundle")
+    os.umask(0o077)
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    if runtime.stat().st_uid != os.getuid():
+        parser.error("Private user runtime directory required")
+
+    with contextlib.ExitStack() as stack:
+        work = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="iozo-browser-test-", dir=runtime)))
+        profile = work / "browser-home/profile"
+        profile.mkdir(parents=True)
+        demarrer.make_credentials(work, profile)
+        demarrer.write_browser_profile(profile)
+        port = free_port()
+        with (profile / "user.js").open("a") as prefs:
+            prefs.write(f'user_pref("marionette.port", {port});\n')
+            prefs.write('user_pref("marionette.enabled", true);\n')
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.load_cert_chain(work / "serveur.crt", work / "serveur.key")
+        ctx.load_verify_locations(work / "clients-ca.crt")
+        ctx.verify_mode = ssl.CERT_REQUIRED
+
+        class ObservedHandler(server.Gestionnaire):
+            def do_POST(self):
+                # No values from forms, tokens, passwords or URLs are logged.
+                origin = self.headers.get_all("Origin")
+                kind = "same-origin" if origin == [server.ORIGINE] else "null" if origin == ["null"] else "other/missing"
+                print("Browser POST Origin:", kind, flush=True)
+                super().do_POST()
+
+        http = stack.enter_context(server.ServeurLocal(("127.0.0.1", 0), ObservedHandler,
+                                                       demonstration=True))
+        http.socket = ctx.wrap_socket(http.socket, server_side=True, do_handshake_on_connect=False)
+        origin = f"https://127.0.0.1:{http.server_port}"
+        stack.enter_context(patch.object(server, "PORT", http.server_port))
+        stack.enter_context(patch.object(server, "ORIGINE", origin))
+        thread = threading.Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        stack.callback(thread.join, 5)
+        stack.callback(http.shutdown)
+
+        # Reuse the production browser sandbox with a trusted, read-only bundle.
+        fixture_app = work / "app"
+        fixture_app.mkdir()
+        (fixture_app / "firefox").symlink_to(firefox, target_is_directory=True)
+        with patch.object(demarrer, "APP", fixture_app):
+            browser = demarrer.sandbox_browser(work, runtime, os.environ["WAYLAND_DISPLAY"])
+        # Test-only localhost Marionette; browser has a fresh profile and no real data.
+        log = stack.enter_context((work / "browser.log").open("w+"))
+        proc = subprocess.Popen([*browser, "--headless", "-no-remote", "-profile",
+                                 "/home/enquetes/profile", "--marionette"],
+                                stdout=log, stderr=log)
+        def stop():
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait(timeout=5)
+        stack.callback(stop)
+        deadline = time.monotonic() + 20
+        while True:
+            if proc.poll() is not None or time.monotonic() >= deadline:
+                log.seek(0)
+                raise RuntimeError("Firefox test did not start: " + log.read()[-1500:])
+            try:
+                sock = socket.create_connection(("127.0.0.1", port), timeout=1)
+                break
+            except OSError:
+                time.sleep(0.1)
+        sock.settimeout(20)
+        stack.callback(sock.close)
+        client = Marionette(sock)
+        stack.callback(client.stream.close)
+        client.call("WebDriver:NewSession", capabilities={"alwaysMatch": {}})
+        client.call("WebDriver:Navigate", url=origin + "/")
+        if "MODE DÉMONSTRATION" not in client.html():
+            raise RuntimeError("Demo page did not load")
+        client.type('article.coffre input[name="phrase"]', "demo")
+        client.click('article.coffre button[value="ouvrir"]')
+        if http.vaults.vaults.get("COFFRE_TEMOIN") != "déverrouillé" or "Aucun montage réel" not in client.html():
+            raise RuntimeError("Firefox native form submission failed")
+        print("OK: Firefox unlocked the simulated vault", flush=True)
+        client.click('article.coffre button[value="fermer"]')
+        if http.vaults.vaults.get("COFFRE_TEMOIN") != "verrouillé":
+            raise RuntimeError("Firefox could not lock the simulated vault")
+        print("OK: Firefox locked the simulated vault", flush=True)
+        client.type('section.creation input[name="id"]', "ESSAI_BROWSER")
+        client.type('section.creation input[name="phrase"]', "demo")
+        client.type('section.creation input[name="confirmation"]', "demo")
+        client.click('section.creation button[value="creer"]')
+        if http.vaults.vaults.get("ESSAI_BROWSER") != "verrouillé":
+            raise RuntimeError("Firefox could not create the simulated vault")
+        print("OK: Firefox created the simulated vault", flush=True)
+        client.click('nav a[href="/wiki"]')
+        if "Créer un coffre" not in client.html():
+            raise RuntimeError("Firefox could not load Wiki")
+        print("OK: Firefox Wiki", flush=True)
+        client.call("WebDriver:DeleteSession")
+        print("Browser smoke test passed.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -17,6 +17,14 @@ bash -n packaging/portable/lanceur.sh
 
 Les tests HTTP créent une autorité de test et un certificat client éphémères dans un dossier temporaire. Ils simulent les opérations des coffres pour ne pas monter de vrai coffre. Aucun test ne doit accéder aux coffres existants de l'utilisateur. Ils vérifient la protection mTLS, les validations HTTP et le rendu ; ils ne constituent pas un audit complet.
 
+## Test de régression dans Firefox
+
+```bash
+python3 -B tests/smoke_browser.py --firefox-dir /chemin/vers/bundle-firefox
+```
+
+Utiliser un bundle Firefox de confiance et une session Wayland non privilégiée. Le test démarre un navigateur sans fenêtre avec Bubblewrap, un profil temporaire, des certificats jetables et des coffres simulés. Le protocole de test Marionette est activé uniquement dans ce navigateur éphémère, sur un port localhost choisi pour le test ; ne pas l'activer dans un profil réel ni sur un poste partagé non fiable. Le test pilote les formulaires HTML natifs et contrôle leur effet sur le simulateur. Il ne valide pas le chiffrement ni le rendu visuel.
+
 ## Test optionnel de chiffrement
 
 ```bash
@@ -56,6 +64,16 @@ IOZO_FIREFOX_ARCHIVES=/chemin/vers/archives-firefox bash packaging/portable/cons
 Le nom du paquet reste historique à ce stade. Le dossier dist/ est ignoré. Le mode --check utilise un HOME de test et vérifie aussi le lancement du binaire Firefox avec --version ; il n'ouvre pas de fenêtre graphique. Le lancement sans --check ouvre l'application et utilise les coffres du HOME courant : ne pas le confondre avec un test jetable. Avant toute release, vérifier l'actualité des dépendances, les notices, les limites de sécurité et la reproductibilité.
 
 Référence de l'empreinte Mozilla : [Mozilla Security Blog, 10 août 2026](https://blog.mozilla.org/security/2026/08/10/updated-gpg-key-for-signing-firefox-and-thunderbird-releases/), consulté le 3 décembre 2026.
+
+## Démonstration graphique
+
+```bash
+./dist/Enquetes-x86_64.run --demo
+```
+
+La démonstration lance le serveur HTTPS avec certificat client dans un profil Firefox temporaire. Elle sélectionne explicitement un backend de simulation, limité à 20 coffres fictifs, avec HOME et XDG_RUNTIME_DIR jetables. Elle ne lance pas la CLI de coffres ni gocryptfs.
+
+Vérifier le bandeau MODE DÉMONSTRATION, déverrouiller COFFRE_TEMOIN avec `demo`, le reverrouiller, créer un autre identifiant fictif avec `demo` et sa confirmation, consulter le Wiki, puis fermer la fenêtre. La simulation ne valide pas le chiffrement ; celui-ci est testé séparément. Ne jamais saisir de vraie phrase de passe dans ce mode.
 
 ## Déploiement
 

@@ -7,12 +7,14 @@ import secrets
 import ssl
 import subprocess
 import threading
+import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import coffres
+from demo import DemoVaults
 
 HOTE, PORT = "127.0.0.1", int(os.environ.get("ENQUETES_PORT", "8447"))
 ORIGINE = f"https://{HOTE}:{PORT}"
@@ -24,6 +26,8 @@ ICONE = (ICI / "enquetes.png").read_bytes()
 MANIFESTE = (ICI / "enquetes.webmanifest").read_bytes()
 WIKI = (ICI / "wiki.html").read_text(encoding="utf-8")
 MESSAGES = {
+    "phrase-demo": "Simulation : utilise uniquement la phrase de passe demo.",
+    "limite-demo": "Simulation limitée à 20 coffres.",
     "cree": "Coffre créé et verrouillé.",
     "existe": "Cet identifiant est déjà utilisé.",
     "phrases-differentes": "Les deux phrases de passe ne correspondent pas.",
@@ -36,13 +40,17 @@ MESSAGES = {
     "indisponible": "Le gestionnaire de coffres est indisponible.",
 }
 
-def page(contenu, notice="", onglet="coffres"):
+def page(contenu, notice="", onglet="coffres", demonstration=False):
     titre = "Wiki" if onglet == "wiki" else "Coffres"
     courant = ' aria-current="page"'
     navigation = (
         f'<a href="/"{courant if onglet == "coffres" else ""}>Coffres</a>'
         f'<a href="/wiki"{courant if onglet == "wiki" else ""}>Wiki</a>'
     )
+    demo_banner = ('<aside class="notice demo" role="note"><strong>MODE DÉMONSTRATION</strong>'
+                   '<p>Coffres fictifs en mémoire, aucun chiffrement ni stockage réel. '
+                   'Utilise uniquement la phrase de passe <code>demo</code>. '
+                   'Les données disparaissent à la fermeture.</p></aside>') if demonstration else ""
     return f"""<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -52,7 +60,7 @@ def page(contenu, notice="", onglet="coffres"):
 </head><body>
 <header><span class="marque">IOZO Workbench</span><nav aria-label="Modules">
 {navigation}</nav></header>
-<main><h1>{titre}</h1>{notice}{contenu}</main></body></html>""".encode()
+<main><h1>{titre}</h1>{demo_banner}{notice}{contenu}</main></body></html>""".encode()
 
 
 class ServeurLocal(ThreadingHTTPServer):
@@ -60,11 +68,13 @@ class ServeurLocal(ThreadingHTTPServer):
 
     request_queue_size = 16
 
-    def __init__(self, address, handler, max_connections=8):
+    def __init__(self, address, handler, max_connections=8, demonstration=False):
         if not 1 <= max_connections <= 64:
             raise ValueError("Nombre de connexions invalide")
         self.slots = threading.BoundedSemaphore(max_connections)
         self.operation = threading.Lock()
+        self.demonstration = demonstration
+        self.vaults = DemoVaults() if demonstration else coffres
         super().__init__(address, handler)
 
     def process_request(self, request, client_address):
@@ -108,7 +118,9 @@ class Gestionnaire(BaseHTTPRequestHandler):
         self.close_connection = True
         self.send_header("Connection", "close")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Referrer-Policy", "no-referrer")
+        # Native HTML form submissions must retain their same-origin Origin.
+        # no-referrer serializes Origin as null for form navigations (Fetch).
+        self.send_header("Referrer-Policy", "same-origin")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
                          "default-src 'none'; style-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; "
@@ -133,11 +145,11 @@ class Gestionnaire(BaseHTTPRequestHandler):
         if url.path == "/enquetes.webmanifest":
             return self.repondre(HTTPStatus.OK, MANIFESTE, "application/manifest+json")
         if url.path == "/wiki":
-            return self.repondre(HTTPStatus.OK, page(WIKI, onglet="wiki"))
+            return self.repondre(HTTPStatus.OK, page(WIKI, onglet="wiki", demonstration=self.server.demonstration))
         if url.path != "/":
             return self.repondre(HTTPStatus.NOT_FOUND)
         try:
-            contenu = coffres.contenu(CSRF)
+            contenu = self.server.vaults.contenu(CSRF)
         except (OSError, subprocess.SubprocessError, ValueError):
             return self.repondre(HTTPStatus.SERVICE_UNAVAILABLE,
                                  page('<p role="alert">Le gestionnaire de coffres est indisponible.</p>'))
@@ -146,7 +158,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
         except ValueError:
             return self.repondre(HTTPStatus.BAD_REQUEST)
         notice = f'<p role="status" class="notice">{MESSAGES[resultat]}</p>' if resultat in MESSAGES else ""
-        return self.repondre(HTTPStatus.OK, page(contenu, notice))
+        return self.repondre(HTTPStatus.OK, page(contenu, notice, demonstration=self.server.demonstration))
 
     def do_POST(self):
         if (self.headers.get_all("Host") != [f"{HOTE}:{PORT}"]
@@ -187,20 +199,20 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self.repondre(HTTPStatus.SERVICE_UNAVAILABLE,
                                  page('<p role="alert">Une opération de coffre est déjà en cours. Réessaye.</p>'))
         try:
-            resultat = coffres.agir(operation, identifiant, phrase, confirmation)
+            resultat = self.server.vaults.agir(operation, identifiant, phrase, confirmation)
         finally:
             self.server.operation.release()
         return self.repondre(HTTPStatus.SEE_OTHER, destination=f"/?resultat={resultat}")
 
 
-def main():
+def main(demonstration=False):
     global PORT, ORIGINE
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_cert_chain(TLS / "serveur.crt", TLS / "serveur.key")
     context.load_verify_locations(TLS / "clients-ca.crt")
     context.verify_mode = ssl.CERT_REQUIRED
-    with ServeurLocal((HOTE, PORT), Gestionnaire) as serveur:
+    with ServeurLocal((HOTE, PORT), Gestionnaire, demonstration=demonstration) as serveur:
         PORT = serveur.server_port
         ORIGINE = f"https://{HOTE}:{PORT}"
         serveur.socket = context.wrap_socket(serveur.socket, server_side=True,
@@ -210,4 +222,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] not in ([], ["--demo"]):
+        raise SystemExit("Option attendue : --demo")
+    main(demonstration=sys.argv[1:] == ["--demo"])
