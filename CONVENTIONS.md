@@ -3,6 +3,7 @@
 [Accueil](README.md) · [Sécurité](SECURITY.md)
 
 - Développement progressif, module par module. Un outil est étudié dans le cursus avant son intégration.
+- Règle produit : un coffre = une enquête. Son déverrouillage ouvre directement le workspace ; les outils OSINT ne sont accessibles que dans ce contexte actif. La protection est côté serveur et les tests couvrent les accès directs, les sorties et les jetons périmés. Voir [WORKSPACE.md](docs/WORKSPACE.md).
 - Noms de fichiers et identifiants stables ; commentaires utiles, fonctions courtes, dépendances explicites. Le code historique peut rester en français ; éviter les renommages massifs sans tests.
 - Privilégier la bibliothèque standard, des interfaces explicites et une consommation de ressources limitée. Aucun accès réseau implicite pour les analyses locales.
 - Séparer code, configuration d'exécution, secrets et données. Ne jamais copier le home, les coffres ou le profil du navigateur dans le dépôt. Utiliser uniquement des fixtures synthétiques ou publiques explicitement autorisées et sans données personnelles.

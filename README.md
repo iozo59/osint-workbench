@@ -26,6 +26,7 @@ Le code initial reprend l'application locale Enquêtes, avec une séparation ent
 |---|---|
 | Interface web locale et wiki | Code importé |
 | Coffres chiffrés avec gocryptfs | Code importé |
+| Un coffre = une enquête | Ouverture directe du workspace, sortie, reprise et verrouillage |
 | HTTPS avec authentification par certificat client (mTLS) | Code importé |
 | Navigateur dédié via Bubblewrap (version portable) | Code importé |
 | Construction de la distribution portable | Paquet reconstruit, autocontrôle réussi ; release non publiée |
@@ -44,7 +45,7 @@ cd osint-workbench
 python3 -B -m unittest discover -s tests -v
 ```
 
-**Validation de développement :** 37 tests automatisés réussis, cycle gocryptfs sur données fictives et autocontrôle du paquet portable réussis, y compris l'extraction ExifTool ([bilan détaillé](docs/TESTS.md)). Le test Firefox valide les formulaires, le Wiki, le choix du fichier, la recherche, l'affichage littéral et l'export JSON. La validation visuelle manuelle reste à confirmer.
+**Validation de développement :** 45 tests automatisés réussis, parcours complet coffre/enquête dans Firefox et autocontrôle du paquet portable sur coffre jetable réussis ([bilan détaillé](docs/TESTS.md)). Le test inclut la persistance chiffrée, ExifTool et la révocation d'accès. La validation manuelle par l'utilisateur reste à confirmer.
 
 Les tests unitaires et HTTP/TLS utilisent des données fictives et des certificats temporaires. Ils n'utilisent ni un profil personnel ni des coffres existants. Pour démarrer une instance de développement, tester le chiffrement ou préparer le paquet, lire [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
@@ -58,9 +59,13 @@ Après construction du paquet (voir [Développement](docs/DEVELOPMENT.md)) :
 
 Le mode démonstration utilise un profil Firefox éphémère, un HOME de test et des coffres simulés en mémoire. Utiliser uniquement la phrase de passe fictive `demo`. Aucun chiffrement, montage ou stockage de données d'enquête n'est effectué par le simulateur. Fermer la fenêtre pour terminer. Ne pas confondre ce mode avec le lancement normal ni avec le contrôle gocryptfs réel `--check`.
 
+### Parcours de travail
+
+**Un coffre = une enquête.** Le déverrouillage ouvre directement le workspace. Les outils ne sont accessibles que dans l'enquête active. Quitter l'enquête ramène directement aux coffres ; reprendre un coffre déverrouillé ou le verrouiller sont des actions distinctes. Voir la [spécification fonctionnelle](docs/WORKSPACE.md).
+
 ### Analyse des métadonnées
 
-Le module Métadonnées utilise ExifTool installé localement, dans un bac à sable sans réseau, avec des entrées en lecture seule et des limites de ressources. Il est disponible dans la démonstration ; les coffres restent simulés mais l'analyse est réelle. Voir [le guide d'utilisation](docs/METADATA.md) pour le fichier d'exemple et les dossiers d'échange facultatifs.
+Le module Métadonnées utilise ExifTool installé localement, dans un bac à sable sans réseau, avec des entrées en lecture seule et des limites de ressources. Il est disponible uniquement dans une enquête ouverte, y compris en démonstration : les coffres d'enquête restent simulés mais l'analyse est réelle. Voir [le guide d'utilisation](docs/METADATA.md) pour le fichier d'exemple et les dossiers d'échange facultatifs.
 
 ## 04 / Organisation
 

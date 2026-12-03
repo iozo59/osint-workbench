@@ -4,7 +4,7 @@
 
 ## Utilisation
 
-Le module extrait localement les métadonnées du fichier choisi. Le bouton « Analyser un exemple » utilise une image synthétique incluse dans l'application. Pour un fichier personnel, utiliser le sélecteur natif puis « Analyser ». L'affichage conserve les groupes et les indices de copie, fournit la recherche et le filtrage, l'empreinte SHA-256 des octets reçus et un export JSON après confirmation explicite. Le fichier d'origine n'est pas modifié.
+Déverrouiller un coffre pour ouvrir directement son enquête, ou reprendre un coffre déjà déverrouillé. Le module Métadonnées n'est disponible qu'à ce niveau ([parcours de travail](WORKSPACE.md)). Le module extrait localement les métadonnées du fichier choisi. Le bouton « Analyser un exemple » utilise une image synthétique incluse dans l'application. Pour un fichier personnel, utiliser le sélecteur natif puis « Analyser ». L'affichage conserve les groupes et les indices de copie, fournit la recherche et le filtrage, l'empreinte SHA-256 des octets reçus et un export JSON après confirmation explicite. Le fichier d'origine n'est pas modifié.
 
 Les résultats peuvent contenir des coordonnées, des identifiants, des noms et des dates. Le JSON exporte toutes les balises, indépendamment du filtre d'affichage. Ne jamais le publier sans vérification et minimisation. L'export Markdown et les mécanismes de rédaction sélective restent à développer.
 
@@ -27,7 +27,7 @@ Placer uniquement une copie autorisée dans Imports. Dans le sélecteur Firefox,
 
 ## Pipeline et limites
 
-- POST HTTPS local avec mTLS, contrôle exact de Host/Origin et jeton CSRF séparé ; contenu binaire brut, sans chemin ou nom fourni à ExifTool.
+- POST HTTPS local avec mTLS, contrôle exact de Host/Origin, jeton CSRF et jeton du contexte d'enquête ; contenu binaire brut, sans chemin ou nom fourni à ExifTool. Le montage et le contexte sont revérifiés avant de transmettre les résultats ; sortie de l'enquête ou verrouillage révoquent l'ancien accès.
 - Un seul traitement de métadonnées à la fois, entrée de 32 Mio, délai de réception cible 30 s, inactivité 10 s. Le fichier reçu est placé temporairement dans un sous-dossier privé de XDG_RUNTIME_DIR, en clair pendant l'analyse ; suppression en fin de traitement normale. Ce n'est pas un effacement sécurisé ni une garantie de non-écriture dans le swap ou de nettoyage après arrêt brutal.
 - ExifTool reçoit le chemin fixe /input/file, monté en lecture seule. Bubblewrap isole ses espaces de noms, dont le réseau ; le système de fichiers racine est remonté en lecture seule, sans montage du home, des coffres ou du bus de session. Les répertoires système requis sont lisibles ; le processus n'est pas une VM. prlimit limite l'espace d'adressage à 512 Mio, le temps CPU à 8 s, les fichiers de sortie à 4 Mio, les descripteurs à 64 et désactive les core dumps ; délai d'exécution de 12 s. Ces limites ne sont pas un plafond mémoire global du serveur ou de tous les processus.
 - Commande fixe : `exiftool -config '' -j -G1:4 -a -s -struct -x System:all -- /input/file`. La configuration personnelle est ignorée ; les familles 1 et 4 distinguent le groupe technique et les copies. Le fichier ne peut pas fournir d'options de commande.

@@ -49,8 +49,8 @@ def agir(operation, identifiant, phrase, confirmation=""):
 
 def formulaire_creation(csrf):
     return rf"""<section class="creation" aria-labelledby="titre-creation">
-<h2 id="titre-creation">Nouveau coffre</h2>
-<p id="aide-identifiant">64 caractères maximum. Lettres sans accent, chiffres, tirets et tirets bas.</p>
+<h2 id="titre-creation">Nouveau coffre d’enquête</h2>
+<p id="aide-identifiant">Un coffre = une enquête. Identifiant de 64 caractères maximum : lettres sans accent, chiffres, tirets et tirets bas.</p>
 <form method="post" action="/coffres">
 <input type="hidden" name="csrf" value="{csrf}">
 <label>Identifiant<input name="id" required maxlength="64" autocomplete="off"
@@ -63,7 +63,7 @@ def formulaire_creation(csrf):
 </form></section>"""
 
 
-def contenu(csrf, dossiers=None, demonstration=False):
+def contenu(csrf, dossiers=None, demonstration=False, context=None):
     if dossiers is None:
         dossiers = liste()
     creation = formulaire_creation(csrf)
@@ -76,7 +76,7 @@ def contenu(csrf, dossiers=None, demonstration=False):
             etat, classe = "Verrouillé", ""
             formulaire = ('<label>Phrase de passe'
                           '<input type="password" name="phrase" required autocomplete="off" maxlength="1000">'
-                          '</label><button name="operation" value="ouvrir">Déverrouiller</button>')
+                          '</label><button name="operation" value="ouvrir">Déverrouiller et ouvrir</button>')
         elif statut == "déverrouillé":
             etat, classe = "Déverrouillé", "ouverte"
             formulaire = '<button class="secondaire" name="operation" value="fermer">Verrouiller</button>'
@@ -87,6 +87,11 @@ def contenu(csrf, dossiers=None, demonstration=False):
                            f'<input type="hidden" name="csrf" value="{csrf}">'
                            f'<input type="hidden" name="id" value="{nom}">'
                            f'{formulaire}</form>')
+        if classe and context:
+            from workspace import action_form
+            formulaire = ('<div class="vault-actions">'
+                          + action_form(csrf, context, "entrer-enquete", "Ouvrir l’enquête", identifiant, secondary=False)
+                          + formulaire + '</div>')
         chemin = ""
         if classe:
             if demonstration:

@@ -7,6 +7,7 @@ class DemoVaults:
 
     def __init__(self):
         self.vaults = {"COFFRE_TEMOIN": "verrouillé"}
+        self.generations = {"COFFRE_TEMOIN": 0}
 
     def agir(self, operation, identifiant, phrase, confirmation=""):
         if operation not in coffres.OPERATIONS or not coffres.IDENTIFIANT.fullmatch(identifiant):
@@ -21,11 +22,18 @@ class DemoVaults:
             if len(self.vaults) >= 20:
                 return "limite-demo"
             self.vaults[identifiant] = "verrouillé"
+            self.generations[identifiant] = 0
             return "cree"
         if identifiant not in self.vaults:
             return "invalide"
-        self.vaults[identifiant] = "déverrouillé" if operation == "ouvrir" else "verrouillé"
+        state = "déverrouillé" if operation == "ouvrir" else "verrouillé"
+        if self.vaults[identifiant] != state:
+            self.generations[identifiant] += 1
+        self.vaults[identifiant] = state
         return "ouvert" if operation == "ouvrir" else "ferme"
 
-    def contenu(self, csrf):
-        return coffres.contenu(csrf, dossiers=dict(self.vaults), demonstration=True)
+    def liste(self):
+        return dict(self.vaults)
+
+    def contenu(self, csrf, context=None):
+        return coffres.contenu(csrf, dossiers=dict(self.vaults), demonstration=True, context=context)

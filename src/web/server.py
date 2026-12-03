@@ -16,6 +16,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import coffres
 import metadata
+import workspace
+from html import escape
 from demo import DemoVaults
 
 HOTE, PORT = "127.0.0.1", int(os.environ.get("ENQUETES_PORT", "8447"))
@@ -29,7 +31,10 @@ MANIFESTE = (ICI / "enquetes.webmanifest").read_bytes()
 WIKI = (ICI / "wiki.html").read_text(encoding="utf-8")
 METADATA = (ICI / "metadata.html").read_text(encoding="utf-8")
 METADATA_JS = (ICI / "metadata.js").read_bytes()
+WORKSPACE_JS = (ICI / "workspace.js").read_bytes()
 MESSAGES = {
+    "contexte-invalide": "Action refusée : enquête, identifiant ou coffre indisponible.",
+    "ouvert-contexte-invalide": "Coffre déverrouillé, mais espace de travail indisponible. Vérifie son état.",
     "phrase-demo": "Simulation : utilise uniquement la phrase de passe demo.",
     "limite-demo": "Simulation limitée à 20 coffres.",
     "cree": "Coffre créé et verrouillé.",
@@ -44,28 +49,41 @@ MESSAGES = {
     "indisponible": "Le gestionnaire de coffres est indisponible.",
 }
 
-def page(contenu, notice="", onglet="coffres", demonstration=False):
-    titre = {"coffres": "Coffres", "wiki": "Wiki", "metadata": "Métadonnées"}[onglet]
-    courant = ' aria-current="page"'
-    navigation = (
-        f'<a href="/"{courant if onglet == "coffres" else ""}>Coffres</a>'
-        f'<a href="/metadata"{courant if onglet == "metadata" else ""}>Métadonnées</a>'
-        f'<a href="/wiki"{courant if onglet == "wiki" else ""}>Wiki</a>'
-    )
+def page(contenu, notice="", onglet="coffres", demonstration=False, ctx=None):
+    titre = {"coffres": "Coffres", "wiki": "Aide",
+             "enquete": "Tableau de bord", "metadata": "Analyse des métadonnées"}[onglet]
+    active = ctx is not None and ctx.vault is not None
+    if active:
+        path = (f'<span class="context-path">Enquête : <strong>{escape(ctx.vault)}</strong></span>'
+                '<span class="context-status">Coffre déverrouillé</span>')
+        actions = [
+            workspace.action_form(CSRF, ctx.token, "quitter-enquete", "Quitter l’enquête", form_id="exit-case"),
+            workspace.action_form(CSRF, ctx.token, "verrouiller", "Verrouiller le coffre", form_id="lock-vault"),
+        ]
+        navigation = f'<div class="context-bar">{path}</div><div class="context-actions">{"".join(actions)}</div>'
+        context_meta = f'<meta name="iozo-context" content="{escape(ctx.token)}"><script src="/workspace.js" defer></script>'
+    else:
+        courant = ' aria-current="page"'
+        navigation = (f'<nav aria-label="Accueil"><a href="/"{courant if onglet == "coffres" else ""}>Coffres</a>'
+                      f'<a href="/wiki"{courant if onglet == "wiki" else ""}>Aide</a></nav>')
+        context_meta = ""
     demo_banner = ('<aside class="notice demo" role="note"><strong>MODE DÉMONSTRATION</strong>'
-                   '<p>Coffres fictifs en mémoire, aucun chiffrement ni stockage réel. '
-                   'Utilise uniquement la phrase de passe <code>demo</code>. '
-                   'Les états des coffres disparaissent à la fermeture. Le module Métadonnées effectue une analyse réelle du fichier choisi.</p></aside>') if demonstration else ""
+                   '<p>Coffres d’enquête fictifs en mémoire. Phrase de passe : <code>demo</code>. '
+                   'Les états disparaissent à la fermeture. Dans une enquête, ExifTool analyse réellement le fichier choisi.</p></aside>') if demonstration else ""
+    if active:
+        main = f'<div class="workspace-layout">{workspace.sidebar(onglet)}<main><h1>{titre}</h1>{demo_banner}{notice}{contenu}</main></div>'
+    else:
+        main = f'<main><h1>{titre}</h1>{demo_banner}{notice}{contenu}</main>'
+    body_class = "workspace" if active else "home"
     return f"""<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{titre} · IOZO Workbench</title><link rel="stylesheet" href="/style.css">
 <link rel="icon" type="image/png" sizes="128x128" href="/enquetes.png">
 <link rel="manifest" href="/enquetes.webmanifest" crossorigin="use-credentials">
-</head><body>
-<header><span class="marque">IOZO Workbench</span><nav aria-label="Modules">
-{navigation}</nav></header>
-<main><h1>{titre}</h1>{demo_banner}{notice}{contenu}</main></body></html>""".encode()
+{context_meta}</head><body class="{body_class}">
+<header><span class="marque">IOZO / WORKBENCH</span>{navigation}</header>
+{main}</body></html>""".encode()
 
 
 class ServeurLocal(ThreadingHTTPServer):
@@ -81,6 +99,7 @@ class ServeurLocal(ThreadingHTTPServer):
         self.metadata_slot = threading.Lock()
         self.demonstration = demonstration
         self.vaults = DemoVaults() if demonstration else coffres
+        self.context = workspace.Context(self.vaults, demonstration)
         super().__init__(address, handler)
 
     def process_request(self, request, client_address):
@@ -109,8 +128,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
     def handle(self):
         try:
             super().handle()
-        except ssl.SSLError:
-            # Les connexions sans certificat valide sont rejetées par TLS.
+        except (ssl.SSLError, ConnectionError):
+            # Certificat refusé ou requête interrompue (navigation/fermeture d'onglet).
             return
 
     def log_message(self, *_args):
@@ -143,42 +162,84 @@ class Gestionnaire(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get_all("Host") != [f"{HOTE}:{PORT}"]:
             return self.repondre(HTTPStatus.BAD_REQUEST)
-        url = urlsplit(self.path)
+        try:
+            url = urlsplit(self.path)
+        except ValueError:
+            return self.repondre(HTTPStatus.BAD_REQUEST)
         if url.path == "/style.css":
             return self.repondre(HTTPStatus.OK, STYLE, "text/css; charset=utf-8")
         if url.path in ("/enquetes.png", "/favicon.ico"):
             return self.repondre(HTTPStatus.OK, ICONE, "image/png")
         if url.path == "/enquetes.webmanifest":
             return self.repondre(HTTPStatus.OK, MANIFESTE, "application/manifest+json")
-        if url.path == "/metadata.js":
-            return self.repondre(HTTPStatus.OK, METADATA_JS, "text/javascript; charset=utf-8")
-        if url.path == "/metadata":
-            return self.repondre(HTTPStatus.OK, page(METADATA.format(csrf=CSRF), onglet="metadata",
-                                                      demonstration=self.server.demonstration))
-        if url.path == "/wiki":
-            return self.repondre(HTTPStatus.OK, page(WIKI, onglet="wiki", demonstration=self.server.demonstration))
-        if url.path != "/":
-            return self.repondre(HTTPStatus.NOT_FOUND)
+        if not self.server.operation.acquire(timeout=2):
+            return self.repondre(HTTPStatus.SERVICE_UNAVAILABLE)
         try:
-            contenu = self.server.vaults.contenu(CSRF)
-        except (OSError, subprocess.SubprocessError, ValueError):
-            return self.repondre(HTTPStatus.SERVICE_UNAVAILABLE,
-                                 page('<p role="alert">Le gestionnaire de coffres est indisponible.</p>'))
+            return self.get_view(url)
+        finally:
+            self.server.operation.release()
+
+    def get_view(self, url):
+        ctx = self.server.context
+        ctx.refresh()
+        if url.path == "/workspace/status":
+            tokens = self.headers.get_all("X-Workspace-Token") or []
+            if not ctx.vault or len(tokens) != 1 or not ctx.matches(tokens[0]):
+                return self.metadata_response(HTTPStatus.FORBIDDEN, {"error": "Contexte fermé."})
+            return self.metadata_response(HTTPStatus.OK, {"active": True})
+        if url.path == "/workspace.js":
+            if not ctx.vault:
+                return self.repondre(HTTPStatus.FORBIDDEN)
+            return self.repondre(HTTPStatus.OK, WORKSPACE_JS, "text/javascript; charset=utf-8")
+        if url.path == "/metadata.js":
+            if not ctx.vault:
+                return self.repondre(HTTPStatus.FORBIDDEN)
+            return self.repondre(HTTPStatus.OK, METADATA_JS, "text/javascript; charset=utf-8")
+        if url.path in ("/metadata", "/enquete") and not ctx.vault:
+            return self.repondre(HTTPStatus.SEE_OTHER, destination=ctx.route)
+        if url.path == "/coffre":
+            return self.repondre(HTTPStatus.SEE_OTHER, destination=ctx.route)
+        if url.path in ("/", "/wiki") and ctx.vault:
+            return self.repondre(HTTPStatus.SEE_OTHER, destination=ctx.route)
+        if url.path == "/metadata":
+            contenu = METADATA.format(csrf=CSRF)
+            onglet = "metadata"
+        elif url.path == "/enquete":
+            contenu, onglet = workspace.dashboard(ctx), "enquete"
+        elif url.path == "/wiki":
+            contenu, onglet = WIKI, "wiki"
+        elif url.path == "/":
+            try:
+                contenu = self.server.vaults.contenu(CSRF, context=ctx.token)
+            except (OSError, subprocess.SubprocessError, ValueError):
+                return self.repondre(HTTPStatus.SERVICE_UNAVAILABLE,
+                                     page('<p role="alert">Le gestionnaire de coffres est indisponible.</p>'))
+            onglet = "coffres"
+        else:
+            return self.repondre(HTTPStatus.NOT_FOUND)
         try:
             resultat = parse_qs(url.query, max_num_fields=4).get("resultat", [""])[0]
         except ValueError:
             return self.repondre(HTTPStatus.BAD_REQUEST)
         notice = f'<p role="status" class="notice">{MESSAGES[resultat]}</p>' if resultat in MESSAGES else ""
-        return self.repondre(HTTPStatus.OK, page(contenu, notice, demonstration=self.server.demonstration))
+        return self.repondre(HTTPStatus.OK, page(contenu, notice, onglet, self.server.demonstration, ctx))
 
     def metadata_response(self, status, payload):
         data = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("utf-8")
         return self.repondre(status, data, "application/json; charset=utf-8")
 
+    def current_workspace(self, token):
+        # Caller holds operation lock. The actual vault mount and context are rechecked.
+        ctx = self.server.context
+        ctx.refresh()
+        return bool(ctx.vault and ctx.matches(token))
+
     def post_metadata(self):
         token = self.headers.get_all("X-CSRF-Token") or []
-        if len(token) != 1 or not hmac.compare_digest(token[0].encode(), CSRF.encode()):
-            return self.metadata_response(HTTPStatus.FORBIDDEN, {"error": "Jeton invalide."})
+        contexts = self.headers.get_all("X-Workspace-Token") or []
+        if (len(token) != 1 or not hmac.compare_digest(token[0].encode(), CSRF.encode())
+                or len(contexts) != 1):
+            return self.metadata_response(HTTPStatus.FORBIDDEN, {"error": "Contexte ou jeton invalide."})
         types = self.headers.get_all("Content-Type") or []
         lengths = self.headers.get_all("Content-Length") or []
         if self.headers.get_all("Transfer-Encoding") or len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,10}", lengths[0]):
@@ -186,13 +247,27 @@ class Gestionnaire(BaseHTTPRequestHandler):
         if types != ["application/octet-stream"]:
             return self.metadata_response(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Type de contenu invalide."})
         length = int(lengths[0])
-        if not 0 < length <= metadata.MAX_INPUT:
-            return self.metadata_response(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "Fichier vide ou supérieur à 32 Mio."})
-        if not self.server.metadata_slot.acquire(blocking=False):
-            return self.metadata_response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Une analyse est déjà en cours."})
+        if not self.server.operation.acquire(timeout=2):
+            return self.metadata_response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Contexte occupé."})
+        try:
+            if not self.current_workspace(contexts[0]):
+                return self.metadata_response(HTTPStatus.FORBIDDEN, {"error": "Ouvre une enquête dans un coffre déverrouillé."})
+            if not 0 < length <= metadata.MAX_INPUT:
+                return self.metadata_response(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "Fichier vide ou supérieur à 32 Mio."})
+            if not self.server.metadata_slot.acquire(blocking=False):
+                return self.metadata_response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Une analyse est déjà en cours."})
+        finally:
+            self.server.operation.release()
         try:
             result = metadata.receive_and_analyze(self.rfile, length, os.environ.get("XDG_RUNTIME_DIR", ""), self.request.settimeout)
-            return self.metadata_response(HTTPStatus.OK, result)
+            if not self.server.operation.acquire(timeout=2):
+                return self.metadata_response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Contexte occupé, résultat écarté."})
+            try:
+                if not self.current_workspace(contexts[0]):
+                    return self.metadata_response(HTTPStatus.FORBIDDEN, {"error": "Enquête fermée, résultat écarté."})
+                return self.metadata_response(HTTPStatus.OK, result)
+            finally:
+                self.server.operation.release()
         except metadata.MetadataError as error:
             return self.metadata_response(error.status, {"error": str(error)})
         except (OSError, ValueError, RecursionError):
@@ -203,7 +278,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
     def do_POST(self):
         if (self.headers.get_all("Host") != [f"{HOTE}:{PORT}"]
                 or self.headers.get_all("Origin") != [ORIGINE]
-                or self.path not in ("/coffres", "/metadata")):
+                or self.path not in ("/coffres", "/navigation", "/metadata")):
             return self.repondre(HTTPStatus.FORBIDDEN)
         if self.path == "/metadata":
             return self.post_metadata()
@@ -224,27 +299,53 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self.repondre(HTTPStatus.BAD_REQUEST)
             champs = parse_qs(body.decode("utf-8"), max_num_fields=6,
                               errors="strict", keep_blank_values=True, strict_parsing=True)
-            if not set(champs) <= {"csrf", "id", "operation", "phrase", "confirmation"}:
+            allowed = ({"csrf", "id", "operation", "context"} if self.path == "/navigation"
+                       else {"csrf", "id", "operation", "phrase", "confirmation"})
+            if not set(champs) <= allowed:
                 return self.repondre(HTTPStatus.BAD_REQUEST)
             jeton, = champs["csrf"]
             identifiant, = champs["id"]
             operation, = champs["operation"]
             phrase, = champs.get("phrase", [""])
             confirmation, = champs.get("confirmation", [""])
+            context_token, = champs.get("context", [""])
             if not hmac.compare_digest(jeton.encode(), CSRF.encode()):
                 return self.repondre(HTTPStatus.FORBIDDEN)
-            if operation not in coffres.OPERATIONS:
+            if self.path == "/coffres" and operation not in coffres.OPERATIONS:
                 return self.repondre(HTTPStatus.BAD_REQUEST)
         except (KeyError, ValueError):
             return self.repondre(HTTPStatus.BAD_REQUEST)
-        if not self.server.operation.acquire(blocking=False):
+        if not self.server.operation.acquire(timeout=2):
             return self.repondre(HTTPStatus.SERVICE_UNAVAILABLE,
-                                 page('<p role="alert">Une opération de coffre est déjà en cours. Réessaye.</p>'))
+                                 page('<p role="alert">Une opération est déjà en cours. Réessaye.</p>'))
         try:
-            resultat = self.server.vaults.agir(operation, identifiant, phrase, confirmation)
+            ctx = self.server.context
+            ctx.refresh()
+            if self.path == "/navigation":
+                if not ctx.matches(context_token):
+                    return self.repondre(HTTPStatus.FORBIDDEN)
+                try:
+                    resultat = ctx.action(operation, identifiant)
+                except (workspace.AccessError, OSError, subprocess.SubprocessError, ValueError, KeyError):
+                    resultat = "contexte-invalide"
+                destination = ctx.route
+                if resultat:
+                    destination += "?resultat=" + resultat
+            else:
+                if ctx.vault:
+                    return self.repondre(HTTPStatus.FORBIDDEN)
+                resultat = self.server.vaults.agir(operation, identifiant, phrase, confirmation)
+                if operation == "ouvrir" and resultat == "ouvert":
+                    try:
+                        ctx.enter(identifiant)
+                        destination = "/enquete"
+                    except (workspace.AccessError, OSError, subprocess.SubprocessError, ValueError, KeyError):
+                        destination = "/?resultat=ouvert-contexte-invalide"
+                else:
+                    destination = "/?resultat=" + resultat
+            return self.repondre(HTTPStatus.SEE_OTHER, destination=destination)
         finally:
             self.server.operation.release()
-        return self.repondre(HTTPStatus.SEE_OTHER, destination=f"/?resultat={resultat}")
 
 
 def main(demonstration=False):

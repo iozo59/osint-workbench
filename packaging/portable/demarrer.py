@@ -175,42 +175,89 @@ def check_web(origin, work, env):
         raise RuntimeError("Le coffre témoin ne figure pas dans l’interface.")
 
     fields = {"csrf": csrf[1], "id": "COFFRE_TEMOIN"}
-    try:
-        opened = request("/coffres", {
-            **fields, "operation": "ouvrir", "phrase": "Démonstration portable 0",
-        })
-        if opened[:2] != (303, "/?resultat=ouvert"):
-            raise RuntimeError("Le coffre témoin ne se déverrouille pas.")
-        closed = request("/coffres", {**fields, "operation": "fermer"})
-        if closed[:2] != (303, "/?resultat=ferme"):
-            raise RuntimeError("Le coffre témoin ne se reverrouille pas.")
-    finally:
-        subprocess.run([str(APP / "enquetes"), "close", "COFFRE_TEMOIN"], env=env,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+    phrase = "Démonstration portable 0"
 
+    def context_token(path):
+        status, _, content = request(path)
+        if status != 200:
+            raise RuntimeError("Vue indisponible : " + path)
+        token = re.search(r'(?:name="context" value|name="iozo-context" content)="([^"]+)"', content)
+        if not token:
+            raise RuntimeError("Jeton de contexte absent")
+        return token[1], content
 
-    # Optional system dependency: test the exact packaged endpoint when available.
-    if all(shutil.which(x, path="/usr/bin:/usr/bin/vendor_perl:/usr/local/bin")
-           for x in ("exiftool", "bwrap", "prlimit")):
+    def navigate(source, operation, target, destination):
+        token, _ = context_token(source)
+        result = request("/navigation", {"csrf": csrf[1], "context": token,
+                                        "operation": operation, "id": target})
+        if result[:2] != (303, destination):
+            raise RuntimeError("Navigation échouée : " + operation)
+
+    def metadata_request(token):
         fixture = (APP / "web/enquetes.png").read_bytes()
         conn = http.client.HTTPSConnection(host, port, context=context, timeout=20)
         try:
             conn.request("POST", "/metadata", fixture, {
                 "Origin": origin, "Content-Type": "application/octet-stream",
-                "X-CSRF-Token": csrf[1],
+                "X-CSRF-Token": csrf[1], "X-Workspace-Token": token,
             })
             response = conn.getresponse()
-            if response.status != 200:
-                raise RuntimeError("Autocontrôle ExifTool : HTTP " + str(response.status))
-            payload = json.loads(response.read())
+            return response.status, response.read(), fixture
+        finally:
+            conn.close()
+
+    def unlock():
+        result = request("/coffres", {**fields, "operation": "ouvrir", "phrase": phrase})
+        if result[:2] != (303, "/enquete"):
+            raise RuntimeError("Le coffre témoin ne se déverrouille pas.")
+
+    try:
+        if request("/metadata")[:2] != (303, "/") or metadata_request("invalid")[0] != 403:
+            raise RuntimeError("Outils accessibles avant ouverture du coffre.")
+        unlock()
+        point = Path(env["XDG_RUNTIME_DIR"]) / "enquetes/COFFRE_TEMOIN"
+        if (point / ".iozo-workbench").exists():
+            raise RuntimeError("Unexpected nested investigation directory.")
+        fixture_path = point / "fixture.txt"
+        fixture_path.write_bytes(b"IOZO synthetic data only")
+        _, dashboard = context_token("/enquete")
+        if "COFFRE_TEMOIN" not in dashboard or 'id="case-create"' in dashboard:
+            raise RuntimeError("Direct workspace not available.")
+        token, content = context_token("/metadata")
+        if 'id="metadata-form"' not in content:
+            raise RuntimeError("Module Métadonnées indisponible dans l'enquête.")
+        if all(shutil.which(x, path="/usr/bin:/usr/bin/vendor_perl:/usr/local/bin")
+               for x in ("exiftool", "bwrap", "prlimit")):
+            status, body, fixture = metadata_request(token)
+            if status != 200:
+                raise RuntimeError("Autocontrôle ExifTool : HTTP " + str(status))
+            payload = json.loads(body)
             if (payload["sha256"] != hashlib.sha256(fixture).hexdigest()
                     or payload["tags"].get("PNG:ImageWidth") != 128):
                 raise RuntimeError("Autocontrôle ExifTool : résultat incorrect")
             print("ExifTool isolé : extraction et empreinte vérifiées.", flush=True)
-        finally:
-            conn.close()
-    else:
-        print("ExifTool non installé : autocontrôle métadonnées ignoré.", flush=True)
+        else:
+            print("ExifTool non installé : autocontrôle métadonnées ignoré.", flush=True)
+        navigate("/enquete", "quitter-enquete", "", "/")
+        if metadata_request(token)[0] != 403:
+            raise RuntimeError("Jeton d'enquête encore valide après sortie.")
+        navigate("/", "entrer-enquete", "COFFRE_TEMOIN", "/enquete")
+        navigate("/enquete", "quitter-enquete", "", "/")
+        closed = request("/coffres", {**fields, "operation": "fermer"})
+        if closed[:2] != (303, "/?resultat=ferme"):
+            raise RuntimeError("Le coffre témoin ne se reverrouille pas.")
+        unlock()
+        _, contents = context_token("/enquete")
+        if "COFFRE_TEMOIN" not in contents or fixture_path.read_bytes() != b"IOZO synthetic data only":
+            raise RuntimeError("Enquête non retrouvée après réouverture.")
+        navigate("/enquete", "verrouiller", "", "/?resultat=ferme")
+        if request("/metadata")[:2] != (303, "/"):
+            raise RuntimeError("Outils accessibles après verrouillage.")
+        print("Ouverture directe, persistance chiffrée et révocation vérifiées.", flush=True)
+    finally:
+        subprocess.run([str(APP / "enquetes"), "close", "COFFRE_TEMOIN"], env=env,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+
 
 def run(check, demo=False):
     if missing := [name for name in REQUIRED if shutil.which(name) is None]:

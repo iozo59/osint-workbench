@@ -35,6 +35,7 @@ Les versions ci-dessous sont des objectifs et non des annonces de disponibilité
 
 L'extracteur ne doit recevoir que le fichier explicitement choisi, en lecture seule, sans accès réseau ni accès aux dossiers d'enquête. Limiter la taille du fichier, la durée, la mémoire et le volume des résultats. Utiliser une version maintenue d'ExifTool, des arguments fixes sans shell et des fixtures générées. Préserver les groupes et doublons de balises, rendre les valeurs non fiables comme texte, afficher les limites et demander confirmation avant export de données sensibles. Aucun téléversement externe implicite.
 
+- [x] Un coffre = une enquête ; ouverture directe du workspace, reprise et révocation des accès à la sortie.
 - [x] Extraction isolée, groupes, recherche et SHA-256.
 - [x] Export JSON après confirmation, dossiers d'échange explicites.
 - [x] Tests du module, du confinement et de Firefox ; autocontrôle du paquet.

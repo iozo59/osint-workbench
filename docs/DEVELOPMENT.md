@@ -73,7 +73,7 @@ Référence de l'empreinte Mozilla : [Mozilla Security Blog, 10 août 2026](http
 
 La démonstration lance le serveur HTTPS avec certificat client dans un profil Firefox temporaire. Elle sélectionne explicitement un backend de simulation, limité à 20 coffres fictifs, avec HOME et XDG_RUNTIME_DIR jetables. Elle ne lance pas la CLI de coffres ni gocryptfs.
 
-Vérifier le bandeau MODE DÉMONSTRATION, déverrouiller COFFRE_TEMOIN avec `demo`, le reverrouiller, créer un autre identifiant fictif avec `demo` et sa confirmation, consulter le Wiki, puis fermer la fenêtre. La simulation ne valide pas le chiffrement ; celui-ci est testé séparément. Ne jamais saisir de vraie phrase de passe dans ce mode.
+Vérifier le bandeau MODE DÉMONSTRATION, déverrouiller COFFRE_TEMOIN avec `demo` et constater l'ouverture directe de l'enquête. Tester les métadonnées, quitter l'enquête, reprendre le coffre déverrouillé, puis quitter et verrouiller. Consulter l'aide et fermer la fenêtre. Voir [WORKSPACE.md](WORKSPACE.md). La simulation ne valide pas le chiffrement ; celui-ci est testé séparément. Ne jamais saisir de vraie phrase de passe dans ce mode.
 
 ## Module Métadonnées
 

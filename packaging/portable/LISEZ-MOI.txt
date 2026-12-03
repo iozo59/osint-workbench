@@ -15,7 +15,9 @@ Le navigateur et gocryptfs sont inclus. Le lanceur démarre le serveur local
 et ouvre une instance Firefox dédiée. Il n'installe pas de service.
 Les certificats et le profil privé sont créés le temps du lancement.
 Les coffres de l'utilisateur restent chiffrés dans ~/Investigations.
-Utiliser le bouton Verrouiller avant de quitter un coffre ouvert.
+Un coffre correspond à une enquête. Le déverrouillage ouvre directement
+le workspace. Quitter l'enquête ramène aux coffres ; reprendre ou
+verrouiller les coffres encore ouverts.
 
 L'option --check vérifie le fonctionnement avec un coffre jetable.
 
@@ -25,7 +27,7 @@ Mode de démonstration graphique :
 
     ./Enquetes-x86_64.run --demo
 
-Coffres fictifs en mémoire, sans chiffrement ni montage. Phrase de passe
+Coffres d'enquête fictifs en mémoire, sans chiffrement ni montage. Phrase de passe
 de simulation : demo. Ne jamais saisir de vraie phrase de passe.
 Les données fictives disparaissent à la fermeture de la fenêtre.
 

@@ -1,5 +1,19 @@
 # Historique
 
+## 0.2.0-dev — ouverture directe (2026-12-03)
+
+- Clarification du produit : un coffre = une enquête. Suppression de la création et sélection imbriquées ; ouverture directe au déverrouillage, reprise depuis les coffres.
+- Conservation de la vérification du montage et de la révocation des accès ; aucune migration des données existantes.
+- 45 tests réussis et parcours Firefox réussi.
+
+## 0.2.0-dev — workspace par enquête (2026-12-03)
+
+- Séparation Coffres / Enquêtes du coffre / Workspace ; création et persistance des enquêtes dans le montage chiffré, sans migration des dossiers existants.
+- Contrôles de contexte côté serveur, jetons révoqués à la sortie et au verrouillage, résultats tardifs refusés.
+- Navigation latérale Catppuccin Mocha / Lavender ; outils futurs désactivés et identifiés.
+- Parcours de démonstration en mémoire, 44 tests réussis, tests Firefox et autocontrôle portable sur coffre jetable réussis.
+- Enregistrement des preuves et des résultats dans les enquêtes, validation manuelle et release encore à faire.
+
 ## 0.2.0-dev — module Métadonnées (2026-12-03)
 
 - Extraction ExifTool locale et isolée : un fichier, arguments fixes, limites, SHA-256, groupes et copies, recherche.

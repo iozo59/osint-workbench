@@ -61,3 +61,46 @@ header{flex-wrap:wrap;gap:12px;padding-top:12px;padding-bottom:12px}
 .metadata-scroll th:nth-child(2){width:27%}
 .metadata-scroll th:nth-child(3){width:50%}
 [hidden]{display:none!important}
+/* IOZO workspace: tools are rendered only for an active investigation. */
+:root{--fond:#181825;--surface:#1e1e2e;--texte:#cdd6f4;--discret:#a6adc8;--trait:#45475a;--accent:#b4befe;--vert:#a6e3a1}
+header{background:#11111b}
+.marque{letter-spacing:.13em;color:var(--accent);font-size:.92rem;white-space:nowrap}
+.vault-actions,.context-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.context-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:.9rem;min-width:0}
+.context-path{overflow-wrap:anywhere}
+.context-path strong{color:var(--accent)}
+.context-status{color:var(--vert);font-size:.8rem;border:1px solid var(--trait);padding:3px 8px;border-radius:20px}
+.context-actions{margin-left:auto}
+.context-actions form{margin:0}
+.context-actions button,.vault-actions button{min-height:34px;padding:5px 10px;font-size:.84rem}
+#exit-case button,#exit-vault button{color:var(--texte)}
+#lock-vault button{color:#f38ba8}
+.workspace header{max-width:none;padding:14px 22px;gap:15px;min-height:64px}
+.workspace-layout{display:grid;grid-template-columns:235px minmax(0,1fr);min-height:calc(100vh - 65px);max-width:1800px;margin:auto}
+.workspace-sidebar{border-right:1px solid var(--trait);background:#151521;padding:24px 12px}
+.workspace-sidebar nav{display:grid;gap:3px}
+.workspace-sidebar h2{font-size:.73rem;letter-spacing:.1em;color:var(--accent);margin:16px 10px 6px}
+.workspace-sidebar h2:first-child{margin-top:0}
+.workspace-sidebar nav a,.workspace-sidebar .planned-link{display:block;padding:9px 10px;border-radius:6px;line-height:1.25;font-size:.91rem}
+.workspace-sidebar nav a[aria-current=page]{background:#45475a;color:var(--accent)}
+.planned-link{color:#9699ad;opacity:.72}
+.planned-link small{display:block;font-size:.67rem;color:#9399b2;margin-top:3px}
+.workspace main{max-width:none;width:100%;margin:0;padding:24px 26px 40px;min-width:0}
+.workspace h1{font-size:clamp(1.5rem,2.4vw,2rem);letter-spacing:-.03em;margin-bottom:16px}
+.workspace .demo{font-size:.85rem}
+.dashboard-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:18px 0}
+.tool-card{border:1px solid var(--trait);background:var(--surface);padding:18px;border-radius:10px;display:grid;gap:6px;color:var(--texte);text-decoration:none}
+a.tool-card:hover{border-color:var(--accent)}
+.tool-card strong{font-size:1.05rem}
+.tool-card span{font-size:.84rem;color:var(--discret)}
+.tool-card .eyebrow{font-size:.68rem;letter-spacing:.08em;color:var(--accent)}
+.tool-card.planned{opacity:.62}
+@media(max-width:850px){.workspace-layout{grid-template-columns:190px minmax(0,1fr)}.workspace main{padding:18px 14px}.context-actions{margin-left:0}}
+@media(max-width:600px){.workspace-layout{grid-template-columns:minmax(0,1fr)}.workspace-sidebar{border-right:none;border-bottom:1px solid var(--trait);padding:8px 12px}.workspace-sidebar nav{display:flex;flex-wrap:wrap;align-items:center}.workspace-sidebar h2,.workspace-sidebar .planned-link{display:none}.workspace main{padding:18px 12px}}
+/* Keep the planned items legible without using a second line for every link. */
+.workspace-sidebar h2{margin:14px 10px 6px}
+.workspace-sidebar nav a,.workspace-sidebar .planned-link{padding:8px 9px}
+.workspace-sidebar .planned-link{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.planned-link small{display:inline;white-space:nowrap;font-size:.61rem;margin:0}
+@media(min-width:601px){.workspace-sidebar{align-self:start;position:sticky;top:0;max-height:calc(100vh - 65px);overflow:auto}}
+@media(max-width:600px){.workspace-sidebar .planned-link{display:none}}

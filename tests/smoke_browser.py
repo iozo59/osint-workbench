@@ -167,10 +167,10 @@ def main():
             raise RuntimeError("Demo page did not load")
         client.type('article.coffre input[name="phrase"]', "demo")
         client.click('article.coffre button[value="ouvrir"]')
-        if http.vaults.vaults.get("COFFRE_TEMOIN") != "déverrouillé" or "Aucun montage réel" not in client.html():
-            raise RuntimeError("Firefox native form submission failed")
-        print("OK: Firefox unlocked the simulated vault", flush=True)
-        client.click('article.coffre button[value="fermer"]')
+        if http.vaults.vaults.get("COFFRE_TEMOIN") != "déverrouillé" or http.context.vault != "COFFRE_TEMOIN" or "workspace-sidebar" not in client.html():
+            raise RuntimeError("Firefox direct workspace entry failed")
+        print("OK: Firefox unlocked and opened the investigation directly", flush=True)
+        client.click("#lock-vault button")
         if http.vaults.vaults.get("COFFRE_TEMOIN") != "verrouillé":
             raise RuntimeError("Firefox could not lock the simulated vault")
         print("OK: Firefox locked the simulated vault", flush=True)
@@ -185,6 +185,15 @@ def main():
         if "Créer un coffre" not in client.html():
             raise RuntimeError("Firefox could not load Wiki")
         print("OK: Firefox Wiki", flush=True)
+        client.call("WebDriver:Navigate", url=origin + "/metadata")
+        if 'id="metadata-form"' in client.html() or 'href="/metadata"' in client.html():
+            raise RuntimeError("Tools visible before vault entry")
+        witness = 'article.coffre:has(input[name="id"][value="COFFRE_TEMOIN"])'
+        client.type(witness + ' input[name="phrase"]', "demo")
+        client.click(witness + ' button[value="ouvrir"]')
+        if http.context.vault != "COFFRE_TEMOIN" or "workspace-sidebar" not in client.html() or 'id="case-create"' in client.html():
+            raise RuntimeError("Vault must open directly into its own investigation")
+        print("OK: Firefox direct workspace, no nested creation", flush=True)
         client.click('nav a[href="/metadata"]')
         client.type('#metadata-file', "/home/enquetes/Imports/Exemple.png")
         client.click("#metadata-submit")
@@ -217,6 +226,23 @@ def main():
         if "Analyse terminée." in client.html():
             raise RuntimeError("Metadata clear failed")
         print("OK: Firefox cleared metadata", flush=True)
+        client.click("#exit-case button")
+        if http.context.vault or http.vaults.liste()["COFFRE_TEMOIN"] != "déverrouillé" or 'href="/metadata"' in client.html():
+            raise RuntimeError("Tools still visible after leaving investigation")
+        client.call("WebDriver:Navigate", url=origin + "/metadata")
+        if 'id="metadata-form"' in client.html():
+            raise RuntimeError("Direct tool access after exit")
+        client.click(witness + ' button[value="entrer-enquete"]')
+        if http.context.vault != "COFFRE_TEMOIN" or "workspace-sidebar" not in client.html():
+            raise RuntimeError("Could not resume unlocked investigation")
+        client.click("#exit-case button")
+        client.click(witness + ' button[value="fermer"]')
+        if http.vaults.vaults.get("COFFRE_TEMOIN") != "verrouillé":
+            raise RuntimeError("Firefox could not relock vault")
+        client.call("WebDriver:Navigate", url=origin + "/metadata")
+        if 'id="metadata-form"' in client.html() or 'href="/metadata"' in client.html():
+            raise RuntimeError("Direct tool access after relocking")
+        print("OK: Firefox exit, resume, relock and direct tool denial", flush=True)
         client.call("WebDriver:DeleteSession")
         print("Browser smoke test passed.", flush=True)
 

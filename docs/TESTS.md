@@ -103,3 +103,40 @@ Le test navigateur est effectué sans fenêtre avec le bundle local de confiance
 Le test de confinement utilise exclusivement des fichiers et un service local de test. L'export est testé dans un profil Firefox éphémère avec sauvegarde automatique vers un dossier dédié jetable ; le dialogue graphique natif de choix de destination reste à confirmer manuellement. Aucun fichier d'enquête ni photographie de l'apprenant n'a été utilisé.
 
 Régression navigateur : `python3 -B tests/smoke_browser.py --firefox-dir /chemin/vers/bundle-firefox`. Le test utilise un profil et des certificats distincts ; les répertoires d'échange sont supprimés après le test.
+
+## Workspace par enquête — 2026-12-03
+
+| Contrôle | Résultat |
+|---|---|
+| Suite automatisée complète | 44/44, aucun ignoré |
+| Accès direct aux outils avant entrée et sans enquête | Refus ou redirection vers le niveau autorisé |
+| Sorties, verrouillage, réouverture et anciens jetons | OK |
+| Résultat d'analyse en cours lors de la sortie | Écarté |
+| Séparation des enquêtes par coffre | OK |
+| Perte ou changement de montage, échec de verrouillage | Contexte révoqué |
+| Répertoire ordinaire ou point de montage symbolique | Écriture refusée |
+| Firefox isolé : coffre, création d'enquête, workspace, analyse, filtre, export et sortie | OK |
+| Firefox isolé : retour aux coffres, verrouillage et accès direct refusé | OK |
+| Paquet portable : création d'enquête dans un vrai coffre gocryptfs jetable, verrouillage/réouverture | OK ; enquête retrouvée |
+| Paquet portable : ExifTool, mTLS et révocation après sortie | OK |
+| Capture de l'interface Métadonnées avec enquête fictive | Navigation et contexte constatés |
+| Validation manuelle par l'utilisateur, migration et release | Non réalisées |
+
+Les anciens tests supposant l'accès direct à Métadonnées ont été adaptés à la nouvelle règle produit. Aucun coffre réel ni photographie réelle n'a été utilisé. L'autocontrôle portable vérifie la persistance dans un environnement jetable, pas une migration des dossiers historiques. La capture de démonstration n'est pas publiée dans Git. Une erreur de connexion interrompue au changement de page a été observée et traitée ; la suite navigateur a réussi après correction.
+
+## Correction du parcours : un coffre = une enquête — 2026-12-03
+
+La version précédente proposait une création d'enquête à l'intérieur d'un coffre. Cette étape a été supprimée selon la clarification de l'utilisateur.
+
+| Contrôle | Résultat |
+|---|---|
+| Suite automatisée complète | 45/45, aucun ignoré |
+| Déverrouillage réussi : redirection directe au workspace | OK |
+| Échec de phrase ou de vérification du montage : aucun accès | OK |
+| Ancienne route /coffre : redirection ; création imbriquée refusée | OK |
+| Sortie : retour aux coffres, reprise sans phrase si déverrouillé | OK |
+| Verrouillage et révocation, jetons anciens, résultats tardifs | OK |
+| Firefox isolé : parcours direct, analyse et export JSON, sortie et reprise | OK |
+| Paquet portable reconstruit : ouverture directe, persistance du fichier fictif après verrouillage et réouverture, ExifTool et révocation | OK |
+
+Les tests précédents restent documentés à titre d'historique, mais leur ancien parcours est remplacé. Aucun coffre réel n'est modifié. La validation manuelle reste à faire.
