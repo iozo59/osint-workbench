@@ -25,7 +25,7 @@ flowchart TD
 | packaging/portable/construire.sh | Construction contrôlée du paquet portable |
 | packaging/portable/lanceur.sh | Extraction temporaire et lancement |
 
-Le code historique conserve les noms des modules et chemins d'exécution pour limiter les régressions. La modularisation en composants supplémentaires se fera au moment des nouvelles fonctionnalités, avec des tests.
+Le code historique conserve les noms des modules et chemins d'exécution pour limiter les régressions. Le serveur borne à huit les connexions traitées en parallèle et sérialise les opérations de coffre ; le navigateur et le serveur restent deux frontières de confiance distinctes. La modularisation en composants supplémentaires se fera au moment des nouvelles fonctionnalités, avec des tests.
 
 ## Données
 

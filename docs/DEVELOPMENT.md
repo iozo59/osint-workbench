@@ -43,9 +43,19 @@ Avant ce lancement, créer les deux répertoires de test privés distincts (0700
 
 ## Version portable
 
-Les sources historiques sont dans packaging/portable/. Le constructeur exige une archive Firefox officielle et ses fichiers SHA512SUMS et SHA512SUMS.asc, ainsi qu'un vérificateur compatible avec le helper historique (fonction verify_archive) ; aucun de ces fichiers ni helper local n'est embarqué. Indiquer leurs chemins hors dépôt via `IOZO_FIREFOX_ARCHIVES` et `IOZO_FIREFOX_VERIFIER`. La version de Firefox et l'empreinte gocryptfs restent celles de l'application importée.
+Les sources sont dans packaging/portable/. Le constructeur exige Bash, Python, curl, GnuPG avec l'option --assert-signer, GNU tar et les outils de calcul d'empreintes. Placer l'archive Firefox officielle et ses fichiers SHA512SUMS et SHA512SUMS.asc dans un dossier hors dépôt, indiqué par `IOZO_FIREFOX_ARCHIVES`. Le vérificateur `verify_firefox.py` récupère la clé publique Mozilla via HTTPS, exige l'empreinte de signature épinglée et compare le SHA-512 de l'archive copiée dans le répertoire de construction. Il utilise un trousseau temporaire, distinct du trousseau personnel. La version Firefox et l'empreinte gocryptfs restent celles de l'application importée.
 
-La construction télécharge gocryptfs et sa licence depuis l'amont ; elle nécessite une action explicite et un accès réseau. Avant toute release, remplacer cette dépendance locale par une procédure autonome de vérification des signatures, vérifier les versions, les notices et la reproductibilité, construire l'archive et exécuter son mode --check avec des données jetables. Le dossier dist/ est ignoré.
+La construction télécharge gocryptfs et sa licence depuis l'amont ; elle nécessite une action explicite et un accès réseau. Aucun fichier de la session Oz n'est requis en dehors des archives officielles fournies.
+
+```bash
+IOZO_FIREFOX_ARCHIVES=/chemin/vers/archives-firefox bash packaging/portable/construire.sh
+(cd dist && sha256sum -c Enquetes-x86_64.run.sha256)
+./dist/Enquetes-x86_64.run --check
+```
+
+Le nom du paquet reste historique à ce stade. Le dossier dist/ est ignoré. Le mode --check utilise un HOME de test et vérifie aussi le lancement du binaire Firefox avec --version ; il n'ouvre pas de fenêtre graphique. Le lancement sans --check ouvre l'application et utilise les coffres du HOME courant : ne pas le confondre avec un test jetable. Avant toute release, vérifier l'actualité des dépendances, les notices, les limites de sécurité et la reproductibilité.
+
+Référence de l'empreinte Mozilla : [Mozilla Security Blog, 10 août 2026](https://blog.mozilla.org/security/2026/08/10/updated-gpg-key-for-signing-firefox-and-thunderbird-releases/), consulté le 3 décembre 2026.
 
 ## Déploiement
 

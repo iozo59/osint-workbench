@@ -35,7 +35,7 @@ class HTTPTests(unittest.TestCase):
         context.load_cert_chain(work / "serveur.crt", work / "serveur.key")
         context.load_verify_locations(work / "clients-ca.crt")
         context.verify_mode = ssl.CERT_REQUIRED
-        cls.http = cls.stack.enter_context(server.ThreadingHTTPServer(("127.0.0.1", 0), server.Gestionnaire))
+        cls.http = cls.stack.enter_context(server.ServeurLocal(("127.0.0.1", 0), server.Gestionnaire))
         cls.http.socket = context.wrap_socket(cls.http.socket, server_side=True, do_handshake_on_connect=False)
         cls.port = cls.http.server_port
         cls.origin = f"https://127.0.0.1:{cls.port}"
@@ -117,6 +117,67 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(status, 303)
         self.assertEqual(headers["Location"], "/?resultat=cree")
         self.agir.assert_called_once_with("creer", "TEMOIN", "fixture", "fixture")
+
+    def test_refuse_transfer_encoding(self):
+        self.agir.reset_mock()
+        status, _, _ = self.request("/coffres", "POST", b"fixture", {
+            "Origin": self.origin,
+            "Content-Type": "application/x-www-form-urlencoded",
+            "Transfer-Encoding": "chunked",
+            "Content-Length": "7",
+        })
+        self.assertEqual(status, 400)
+        self.agir.assert_not_called()
+
+    def test_refuse_duplicate_content_length(self):
+        self.agir.reset_mock()
+        conn = http.client.HTTPSConnection("127.0.0.1", self.port,
+                                           context=self.client, timeout=5)
+        try:
+            conn.putrequest("POST", "/coffres")
+            conn.putheader("Origin", self.origin)
+            conn.putheader("Content-Type", "application/x-www-form-urlencoded")
+            conn.putheader("Content-Length", "0")
+            conn.putheader("Content-Length", "1")
+            conn.endheaders()
+            response = conn.getresponse()
+            self.assertEqual(response.status, 400)
+            response.read()
+        finally:
+            conn.close()
+        self.agir.assert_not_called()
+
+    def test_refuse_unexpected_fields(self):
+        self.agir.reset_mock()
+        body = urlencode({"csrf": server.CSRF, "id": "TEMOIN", "operation": "creer", "extra": "x"})
+        self.assertEqual(self.request("/coffres", "POST", body, {
+            "Origin": self.origin,
+            "Content-Type": "application/x-www-form-urlencoded",
+        })[0], 400)
+        self.agir.assert_not_called()
+
+    def test_refuse_concurrent_vault_operation(self):
+        self.agir.reset_mock()
+        with self.http.operation:
+            self.assertEqual(self.post()[0], 503)
+        self.agir.assert_not_called()
+        self.assertEqual(self.post()[0], 303)
+
+    def test_connection_limit_releases_slot(self):
+        self.agir.reset_mock()
+        # Simulate all worker slots occupied, then release them.
+        acquired = 0
+        try:
+            for _ in range(8):
+                # The previous worker can still be releasing its slot.
+                self.assertTrue(self.http.slots.acquire(timeout=3))
+                acquired += 1
+            with self.assertRaises((OSError, ssl.SSLError, http.client.HTTPException)):
+                self.request()
+        finally:
+            for _ in range(acquired):
+                self.http.slots.release()
+        self.assertEqual(self.request("/wiki")[0], 200)
 
 
 if __name__ == "__main__":

@@ -24,8 +24,10 @@ Les versions ci-dessous sont des objectifs et non des annonces de disponibilité
 - [x] Documentation de développement et de sécurité.
 - [x] Suite initiale de tests automatisés ajoutée.
 - [x] Valider les tests dans un environnement jetable et consigner les résultats ([bilan](docs/TESTS.md)).
-- [ ] Revoir les frontières de confiance du backend et les limites de ressources.
-- [ ] Construire puis tester une distribution portable et vérifier ses dépendances.
+- [x] Revoir les frontières de confiance et limiter les connexions et opérations simultanées ; limites résiduelles documentées.
+- [ ] Valider le durcissement du service installé lors d'une migration séparée ; l'isolation du serveur et les plafonds de ressources du système restent à approfondir.
+- [x] Construire une distribution portable et exécuter son autocontrôle avec vérification cryptographique des archives.
+- [ ] Vérifier les versions des dépendances avant release et tester visuellement l'interface Firefox.
 - [ ] Vérifier la licence et les fichiers à publier ; créer un tag seulement après validation.
 
 ## Conditions avant 0.2.0

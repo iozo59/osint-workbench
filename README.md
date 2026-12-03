@@ -28,7 +28,7 @@ Le code initial reprend l'application locale Enquêtes, avec une séparation ent
 | Coffres chiffrés avec gocryptfs | Code importé |
 | HTTPS avec authentification par certificat client (mTLS) | Code importé |
 | Navigateur dédié via Bubblewrap (version portable) | Code importé |
-| Construction de la distribution portable | Script adapté ; nouvelle distribution non construite |
+| Construction de la distribution portable | Paquet reconstruit, autocontrôle réussi ; release non publiée |
 | Analyse locale des métadonnées (ExifTool) | Prévue, non implémentée |
 | Gestion des sources, preuves et chronologie | Prévue |
 
@@ -44,7 +44,7 @@ cd osint-workbench
 python3 -B -m unittest discover -s tests -v
 ```
 
-**Validation initiale :** 13 tests automatisés réussis et cycle gocryptfs complet sur un coffre fictif ([bilan détaillé](docs/TESTS.md)).
+**Validation de développement :** 23 tests automatisés réussis, cycle gocryptfs sur données fictives et autocontrôle du paquet portable reconstruit réussis ([bilan détaillé](docs/TESTS.md)). Le test graphique reste à effectuer.
 
 Les tests unitaires et HTTP/TLS utilisent des données fictives et des certificats temporaires. Ils n'utilisent ni un profil personnel ni des coffres existants. Pour démarrer une instance de développement, tester le chiffrement ou préparer le paquet, lire [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 

@@ -2,9 +2,11 @@
 """Interface locale du projet Enquêtes."""
 import hmac
 import os
+import re
 import secrets
 import ssl
 import subprocess
+import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -53,6 +55,36 @@ def page(contenu, notice="", onglet="coffres"):
 <main><h1>{titre}</h1>{notice}{contenu}</main></body></html>""".encode()
 
 
+class ServeurLocal(ThreadingHTTPServer):
+    """Nombre de connexions borné ; les opérations de coffre sont sérialisées."""
+
+    request_queue_size = 16
+
+    def __init__(self, address, handler, max_connections=8):
+        if not 1 <= max_connections <= 64:
+            raise ValueError("Nombre de connexions invalide")
+        self.slots = threading.BoundedSemaphore(max_connections)
+        self.operation = threading.Lock()
+        super().__init__(address, handler)
+
+    def process_request(self, request, client_address):
+        if not self.slots.acquire(blocking=False):
+            # Ne pas créer de thread ni effectuer un handshake en saturation.
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+
 class Gestionnaire(BaseHTTPRequestHandler):
     def setup(self):
         self.request.settimeout(10)
@@ -73,6 +105,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
         self.send_response(statut)
         self.send_header("Content-Type", type_contenu)
         self.send_header("Content-Length", len(data))
+        self.close_connection = True
+        self.send_header("Connection", "close")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -84,8 +118,12 @@ class Gestionnaire(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_error(self, code, message=None, explain=None):
+        # Do not reflect untrusted request contents in error pages.
+        self.repondre(code)
+
     def do_GET(self):
-        if self.headers.get("Host") != f"{HOTE}:{PORT}":
+        if self.headers.get_all("Host") != [f"{HOTE}:{PORT}"]:
             return self.repondre(HTTPStatus.BAD_REQUEST)
         url = urlsplit(self.path)
         if url.path == "/style.css":
@@ -111,18 +149,29 @@ class Gestionnaire(BaseHTTPRequestHandler):
         return self.repondre(HTTPStatus.OK, page(contenu, notice))
 
     def do_POST(self):
-        if (self.headers.get("Host") != f"{HOTE}:{PORT}"
-                or self.headers.get("Origin") != ORIGINE
+        if (self.headers.get_all("Host") != [f"{HOTE}:{PORT}"]
+                or self.headers.get_all("Origin") != [ORIGINE]
                 or self.path != "/coffres"):
             return self.repondre(HTTPStatus.FORBIDDEN)
-        if self.headers.get_content_type() != "application/x-www-form-urlencoded":
+        if self.headers.get_all("Transfer-Encoding"):
+            return self.repondre(HTTPStatus.BAD_REQUEST)
+        types = self.headers.get_all("Content-Type") or []
+        if len(types) != 1 or self.headers.get_content_type() != "application/x-www-form-urlencoded":
             return self.repondre(HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+        lengths = self.headers.get_all("Content-Length") or []
+        if len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,10}", lengths[0]):
+            return self.repondre(HTTPStatus.BAD_REQUEST)
+        longueur = int(lengths[0])
+        if not 0 < longueur <= 32000:
+            return self.repondre(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         try:
-            longueur = int(self.headers.get("Content-Length", "0"))
-            if not 0 < longueur <= 32000:
-                return self.repondre(HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-            champs = parse_qs(self.rfile.read(longueur).decode("utf-8"),
-                              max_num_fields=6, errors="strict")
+            body = self.rfile.read(longueur)
+            if len(body) != longueur:
+                return self.repondre(HTTPStatus.BAD_REQUEST)
+            champs = parse_qs(body.decode("utf-8"), max_num_fields=6,
+                              errors="strict", keep_blank_values=True, strict_parsing=True)
+            if not set(champs) <= {"csrf", "id", "operation", "phrase", "confirmation"}:
+                return self.repondre(HTTPStatus.BAD_REQUEST)
             jeton, = champs["csrf"]
             identifiant, = champs["id"]
             operation, = champs["operation"]
@@ -134,7 +183,13 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self.repondre(HTTPStatus.BAD_REQUEST)
         except (KeyError, ValueError):
             return self.repondre(HTTPStatus.BAD_REQUEST)
-        resultat = coffres.agir(operation, identifiant, phrase, confirmation)
+        if not self.server.operation.acquire(blocking=False):
+            return self.repondre(HTTPStatus.SERVICE_UNAVAILABLE,
+                                 page('<p role="alert">Une opération de coffre est déjà en cours. Réessaye.</p>'))
+        try:
+            resultat = coffres.agir(operation, identifiant, phrase, confirmation)
+        finally:
+            self.server.operation.release()
         return self.repondre(HTTPStatus.SEE_OTHER, destination=f"/?resultat={resultat}")
 
 
@@ -145,7 +200,7 @@ def main():
     context.load_cert_chain(TLS / "serveur.crt", TLS / "serveur.key")
     context.load_verify_locations(TLS / "clients-ca.crt")
     context.verify_mode = ssl.CERT_REQUIRED
-    with ThreadingHTTPServer((HOTE, PORT), Gestionnaire) as serveur:
+    with ServeurLocal((HOTE, PORT), Gestionnaire) as serveur:
         PORT = serveur.server_port
         ORIGINE = f"https://{HOTE}:{PORT}"
         serveur.socket = context.wrap_socket(serveur.socket, server_side=True,
