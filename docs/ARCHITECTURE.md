@@ -1,0 +1,34 @@
+# Architecture
+
+[Accueil](../README.md) · [Sécurité](../SECURITY.md)
+
+## Organisation
+
+```mermaid
+flowchart TD
+    B["Navigateur dédié"] -->|"HTTPS loopback + mTLS"| W["Serveur Python"]
+    W --> K["Wiki / interface HTML-CSS"]
+    W --> C["Module coffres.py"]
+    C -->|"CLI / stdin"| L["enquetes (Bash)"]
+    L --> G["gocryptfs / FUSE"]
+    G --> D["Coffres chiffrés hors dépôt"]
+```
+
+| Fichier | Responsabilité |
+|---|---|
+| src/web/server.py | Routes, rendu HTML, TLS, Host/Origin/CSRF, en-têtes HTTP |
+| src/web/coffres.py | Validation et rendu du module Coffres, invocation de la CLI |
+| src/enquetes | Création, liste, montage et démontage gocryptfs |
+| src/web/wiki.html | Aide utilisateur |
+| src/web/style.css | Apparence et responsive |
+| packaging/portable/demarrer.py | Certificats temporaires, profil, serveur et navigateur dédié |
+| packaging/portable/construire.sh | Construction contrôlée du paquet portable |
+| packaging/portable/lanceur.sh | Extraction temporaire et lancement |
+
+Le code historique conserve les noms des modules et chemins d'exécution pour limiter les régressions. La modularisation en composants supplémentaires se fera au moment des nouvelles fonctionnalités, avec des tests.
+
+## Données
+
+Le code source ne contient aucune donnée d'investigation. Le stockage de la CLI utilise le dossier Investigations du HOME de l'utilisateur courant (mode 0700) et les montages utilisent XDG_RUNTIME_DIR/enquetes. Le mode de développement et les tests utilisent des répertoires jetables distincts. Les clés TLS restent dans un dossier privé hors dépôt, indiqué par ENQUETES_TLS_DIR ; les paramètres locaux ne sont pas des valeurs versionnées.
+
+La future extraction ExifTool sera un module séparé de la gestion des coffres, avec entrée explicite, résultat structuré et aucune connexion réseau. La politique de rétention des résultats et l'export devront être définis avant de l'associer à un dossier d'enquête.

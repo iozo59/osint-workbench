@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "IOZO Workbench",
+  "short_name": "IOZO",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1e1e2e",
+  "theme_color": "#1e1e2e",
+  "icons": [
+    {
+      "src": "/enquetes.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    }
+  ]
+}

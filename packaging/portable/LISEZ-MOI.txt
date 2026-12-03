@@ -1,0 +1,28 @@
+Enquêtes portable
+
+Linux x86_64 avec bureau Wayland.
+Dépendances disponibles via le gestionnaire de paquets de la distribution
+Bash, Python 3.9+, GNU tar et xz, OpenSSL, outils NSS (certutil et pk12util),
+Bubblewrap, FUSE 3, util-linux et les bibliothèques graphiques usuelles
+de Firefox (GTK 3, GLib, X11 et libasound).
+
+Rendre le fichier exécutable et le lancer depuis la session graphique.
+
+    chmod +x Enquetes-x86_64.run
+    ./Enquetes-x86_64.run
+
+Le navigateur et gocryptfs sont inclus. Le lanceur démarre le serveur local
+et ouvre une instance Firefox dédiée. Il n'installe pas de service.
+Les certificats et le profil privé sont créés le temps du lancement.
+Les coffres de l'utilisateur restent chiffrés dans ~/Investigations.
+Utiliser le bouton Verrouiller avant de quitter un coffre ouvert.
+
+L'option --check vérifie le fonctionnement avec un coffre jetable.
+
+    ./Enquetes-x86_64.run --check
+
+Logiciels tiers
+Firefox 160.0.1 (Mozilla Public License et licences détaillées dans about:license).
+Code source : https://archive.mozilla.org/pub/firefox/releases/160.0.1/source/
+gocryptfs 2.7.0 (MIT).
+Code source : https://github.com/rfjakob/gocryptfs/tree/v2.7.0

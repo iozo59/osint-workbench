@@ -1,0 +1,124 @@
+#!/usr/bin/bash
+set -euo pipefail
+umask 077
+
+root="$HOME/Investigations"
+engine="${ENQUETES_GOCRYPTFS:-$HOME/Tools/gocryptfs/gocryptfs}"
+
+usage() {
+    cat <<'AIDE_ENQUETES'
+Usage
+  enquetes list
+  enquetes create IDENTIFIANT
+  enquetes open IDENTIFIANT
+  enquetes close IDENTIFIANT
+
+Les coffres chiffrés sont dans ~/Investigations.
+Un identifiant accepte les lettres ASCII, les chiffres, les tirets et les
+tirets bas. Il commence par une lettre ou un chiffre et compte 64 caractères
+au maximum. La phrase de passe est demandée par gocryptfs.
+AIDE_ENQUETES
+}
+
+erreur() {
+    printf '%s\n' "$*" >&2
+    exit 1
+}
+
+identifiant_valide() {
+    local LC_ALL=C
+    [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]
+}
+
+dossier_prive() {
+    [[ -d "$1" && ! -L "$1" && -O "$1" && "$(stat -c %a -- "$1")" == 700 ]]
+}
+
+coffre_valide() {
+    dossier_prive "$root/$1" &&
+        [[ -f "$root/$1/gocryptfs.conf" && ! -L "$root/$1/gocryptfs.conf" ]]
+}
+
+etat() {
+    local info
+    if ! info=$(findmnt -nr -M "$runtime/$1" -o FSTYPE,SOURCE); then
+        printf '%s\n' verrouillé
+    elif [[ "$info" == "fuse.gocryptfs enquetes:$1" ]]; then
+        printf '%s\n' déverrouillé
+    else
+        printf '%s\n' 'montage inconnu'
+    fi
+}
+
+action=${1:-list}
+case "$action" in
+    liste) action=list ;;
+    creer) action=create ;;
+    ouvrir) action=open ;;
+    fermer) action=close ;;
+esac
+case "$action" in
+    -h|--help) usage; exit 0 ;;
+    list) [[ $# -le 1 ]] || erreur 'Usage : enquetes list' ;;
+    create|open|close)
+        [[ $# -eq 2 ]] || erreur "Usage : enquetes $action IDENTIFIANT"
+        identifiant_valide "$2" || erreur 'Identifiant invalide.'
+        ;;
+    *) usage >&2; exit 1 ;;
+esac
+
+dossier_prive "$root" || erreur 'Le dossier ~/Investigations doit appartenir à ton compte et avoir les permissions 700.'
+runtime="${XDG_RUNTIME_DIR:?Aucune session utilisateur active}/enquetes"
+if [[ "$action" == list ]]; then
+    shopt -s nullglob
+    for dossier in "$root"/*; do
+        id=${dossier##*/}
+        identifiant_valide "$id" && coffre_valide "$id" || continue
+        printf '%s\t%s\n' "$id" "$(etat "$id")"
+    done
+    exit 0
+fi
+
+test -x "$engine" || erreur 'L’exécutable gocryptfs est introuvable.'
+mkdir -p -- "$runtime"
+dossier_prive "$runtime" || erreur 'Le dossier de montage est invalide.'
+exec 9>"$runtime/.lock"
+flock 9
+
+id=$2
+cipher="$root/$id"
+point="$runtime/$id"
+
+if [[ "$action" == create ]]; then
+    [[ ! -e "$cipher" && ! -L "$cipher" ]] || erreur "Ce dossier existe déjà : $cipher"
+    stage=$(mktemp -d "$root/.creation.XXXXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    "$engine" -init "$stage" 9>&-
+    mv -T --no-clobber -- "$stage" "$cipher"
+    [[ ! -e "$stage" ]] || erreur 'Le dossier est apparu pendant la création.'
+    trap - EXIT
+    printf 'Coffre créé : %s\n' "$id"
+    exit 0
+fi
+
+coffre_valide "$id" || erreur "Coffre introuvable : $id"
+[[ ! -L "$point" ]] || erreur 'Point de montage invalide.'
+status=$(etat "$id")
+[[ "$status" != 'montage inconnu' ]] || erreur "Point de montage occupé par un autre système de fichiers : $point"
+
+if [[ "$action" == open ]]; then
+    if [[ "$status" == verrouillé ]]; then
+        mkdir -p -- "$point"
+        dossier_prive "$point" || erreur 'Point de montage invalide.'
+        "$engine" -q -nosyslog -noexec -fsname "enquetes:$id" "$cipher" "$point" 9>&-
+        [[ "$(etat "$id")" == déverrouillé ]] || erreur 'Le montage attendu est introuvable.'
+    fi
+    printf '%s\n' "$point"
+elif [[ "$status" == déverrouillé ]]; then
+    fusermount3 -u -- "$point"
+    [[ "$(etat "$id")" == verrouillé ]] || erreur 'Le coffre est encore monté.'
+    rmdir -- "$point"
+    printf 'Coffre verrouillé : %s\n' "$id"
+else
+    printf 'Coffre déjà verrouillé : %s\n' "$id"
+fi

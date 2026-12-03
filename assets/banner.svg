@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="270" viewBox="0 0 1200 270" role="img" aria-labelledby="title description">
+<title id="title">IOZO Workbench</title><desc id="description">Local-first OSINT investigation workspace</desc>
+<rect width="1200" height="270" rx="18" fill="#181825"/>
+<path d="M840 0H1200V270H930L840 180Z" fill="#1e1e2e"/>
+<g fill="none" stroke="#45475a" stroke-width="1">
+<path d="M860 46H1150M860 92H1150M860 138H1150M860 184H1150M860 230H1150M900 24V246M950 24V246M1000 24V246M1050 24V246M1100 24V246"/>
+</g>
+<circle cx="1003" cy="123" r="67" fill="#181825" stroke="#b4befe" stroke-width="4"/>
+<circle cx="1003" cy="123" r="39" fill="none" stroke="#89b4fa" stroke-width="3" stroke-dasharray="6 7"/>
+<path d="M1050 170L1097 217" stroke="#b4befe" stroke-width="12" stroke-linecap="round"/>
+<circle cx="1003" cy="123" r="7" fill="#a6e3a1"/>
+<g font-family="sans-serif"><text x="54" y="55" font-size="16" letter-spacing="5" fill="#b4befe">IOZO / INVESTIGATION LAB</text>
+<text x="50" y="135" font-size="67" font-weight="bold" fill="#cdd6f4">WORKBENCH</text>
+<text x="54" y="178" font-size="23" fill="#a6adc8">Local-first OSINT investigation workspace</text>
+<text x="54" y="230" font-size="13" letter-spacing="3" fill="#b4befe">LINUX · PRIVACY · EVIDENCE · OPEN SOURCE</text></g>
+</svg>
