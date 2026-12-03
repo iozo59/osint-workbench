@@ -44,3 +44,20 @@ nav a:hover,nav a[aria-current="page"]{background:#2d2940;color:var(--accent)}
 .demo strong{color:var(--accent)}
 .demo p{margin:4px 0 0}
 .demo code{display:inline}
+header{flex-wrap:wrap;gap:12px;padding-top:12px;padding-bottom:12px}
+.metadata-upload form{flex-wrap:wrap;align-items:end}
+.metadata-upload input[type=file]{width:min(100%,360px)}
+.metadata-upload input[type=hidden]{display:none}
+.metadata-upload button:disabled{opacity:.55;cursor:wait}
+.metadata-results{margin-top:20px}
+.metadata-filters{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin:18px 0}
+.metadata-filters select{background:var(--fond);color:var(--texte);border:1px solid var(--trait);border-radius:7px;min-height:40px;padding:6px;max-width:230px;font:inherit}
+.metadata-filters input{width:min(220px,70vw)}
+.metadata-scroll{overflow:auto;max-height:62vh;border:1px solid var(--trait);border-radius:8px}
+.metadata-scroll table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:.86rem}
+.metadata-scroll th,.metadata-scroll td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--trait);overflow-wrap:anywhere;white-space:pre-wrap;vertical-align:top}
+.metadata-scroll th{position:sticky;top:0;background:var(--surface);color:var(--accent)}
+.metadata-scroll th:nth-child(1){width:23%}
+.metadata-scroll th:nth-child(2){width:27%}
+.metadata-scroll th:nth-child(3){width:50%}
+[hidden]{display:none!important}

@@ -2,6 +2,7 @@
 """Starts Enquêtes in a private local Firefox profile."""
 import contextlib
 import http.client
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -72,13 +73,15 @@ def write_browser_profile(profile):
         "datareporting.healthreport.uploadEnabled": False,
         "network.captive-portal-service.enabled": False,
         "network.connectivity-service.enabled": False,
+        "widget.use-xdg-desktop-portal.file-picker": 0,
+        "browser.download.useDownloadDir": False,
     }
     (profile / "user.js").write_text("".join(
         f"user_pref({json.dumps(name)}, {json.dumps(value)});\n" for name, value in prefs.items()
     ))
 
 
-def sandbox_browser(work, gui_runtime, display):
+def sandbox_browser(work, gui_runtime, display, import_dir=None, export_dir=None):
     session = work / "browser-home"
     uid, gid = os.getuid(), os.getgid()
     sandbox_home = "/home/enquetes"
@@ -96,6 +99,23 @@ def sandbox_browser(work, gui_runtime, display):
             system_paths += ["--symlink", os.readlink(path), name]
         elif path.is_dir():
             system_paths += ["--ro-bind", name, name]
+    exchange = []
+    for directory, label, mode in ((import_dir, "Imports", "--ro-bind"), (export_dir, "Exports", "--bind")):
+        if directory is None:
+            continue
+        directory = Path(directory)
+        resolved = directory.resolve(strict=True)
+        if (not directory.is_absolute() or directory.is_symlink() or resolved != directory
+                or resolved == Path.home() or resolved in Path.home().parents
+                or not resolved.is_dir() or resolved.stat().st_uid != uid
+                or stat.S_IMODE(resolved.stat().st_mode) != 0o700):
+            raise RuntimeError("Dossier d'échange : chemin absolu, privé et dédié requis.")
+        (session / label).mkdir(mode=0o700, exist_ok=True)
+        exchange += [mode, str(resolved), sandbox_home + "/" + label]
+    if import_dir and export_dir:
+        a, b = Path(import_dir), Path(export_dir)
+        if a == b or a in b.parents or b in a.parents:
+            raise RuntimeError("Imports et Exports doivent être distincts.")
     return [
         "bwrap", "--unshare-all", "--share-net", "--die-with-parent", "--new-session", "--clearenv",
         "--ro-bind", "/usr", "/usr", *system_paths,
@@ -106,7 +126,7 @@ def sandbox_browser(work, gui_runtime, display):
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/dev/shm",
         "--perms", "01777", "--tmpfs", "/tmp", "--perms", "0700", "--dir", "/run/enquetes",
         "--ro-bind", str(socket_path), "/run/enquetes/wayland-0",
-        "--bind", str(session), sandbox_home, "--ro-bind", str(APP / "firefox"), "/opt/firefox",
+        "--bind", str(session), sandbox_home, *exchange, "--ro-bind", str(APP / "firefox"), "/opt/firefox",
         "--setenv", "HOME", sandbox_home, "--setenv", "USER", "enquetes",
         "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "XDG_RUNTIME_DIR", "/run/enquetes",
         "--setenv", "WAYLAND_DISPLAY", "wayland-0", "--setenv", "MOZ_ENABLE_WAYLAND", "1",
@@ -169,6 +189,29 @@ def check_web(origin, work, env):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
 
 
+    # Optional system dependency: test the exact packaged endpoint when available.
+    if all(shutil.which(x, path="/usr/bin:/usr/bin/vendor_perl:/usr/local/bin")
+           for x in ("exiftool", "bwrap", "prlimit")):
+        fixture = (APP / "web/enquetes.png").read_bytes()
+        conn = http.client.HTTPSConnection(host, port, context=context, timeout=20)
+        try:
+            conn.request("POST", "/metadata", fixture, {
+                "Origin": origin, "Content-Type": "application/octet-stream",
+                "X-CSRF-Token": csrf[1],
+            })
+            response = conn.getresponse()
+            if response.status != 200:
+                raise RuntimeError("Autocontrôle ExifTool : HTTP " + str(response.status))
+            payload = json.loads(response.read())
+            if (payload["sha256"] != hashlib.sha256(fixture).hexdigest()
+                    or payload["tags"].get("PNG:ImageWidth") != 128):
+                raise RuntimeError("Autocontrôle ExifTool : résultat incorrect")
+            print("ExifTool isolé : extraction et empreinte vérifiées.", flush=True)
+        finally:
+            conn.close()
+    else:
+        print("ExifTool non installé : autocontrôle métadonnées ignoré.", flush=True)
+
 def run(check, demo=False):
     if missing := [name for name in REQUIRED if shutil.which(name) is None]:
         raise RuntimeError("Commandes manquantes – " + ", ".join(missing))
@@ -179,8 +222,11 @@ def run(check, demo=False):
         work = Path(directory)
         profile = work / "browser-home/profile"
         profile.mkdir(parents=True)
+        shutil.copyfile(APP / "web/enquetes.png", work / "browser-home/Exemple.png")
         make_credentials(work, profile)
-        browser = sandbox_browser(work, runtime, os.environ["WAYLAND_DISPLAY"])
+        browser = sandbox_browser(work, runtime, os.environ["WAYLAND_DISPLAY"],
+                                  import_dir=None if check else os.environ.get("IOZO_IMPORT_DIR"),
+                                  export_dir=None if check else os.environ.get("IOZO_EXPORT_DIR"))
         home = work / "test-home" if check or demo else Path.home()
         root = home / "Investigations"
         root.mkdir(mode=0o700, parents=True, exist_ok=True)

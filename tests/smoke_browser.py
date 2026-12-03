@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src/web"), str(ROOT / "packaging/portable")]
 import server
 import demarrer
+from test_metadata import png_fixture
 
 
 class Marionette:
@@ -85,12 +86,21 @@ def main():
         work = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="iozo-browser-test-", dir=runtime)))
         profile = work / "browser-home/profile"
         profile.mkdir(parents=True)
+        imports, exports = work / "imports", work / "exports"
+        imports.mkdir(mode=0o700)
+        exports.mkdir(mode=0o700)
+        (imports / "Exemple.png").write_bytes(png_fixture())
         demarrer.make_credentials(work, profile)
         demarrer.write_browser_profile(profile)
         port = free_port()
         with (profile / "user.js").open("a") as prefs:
             prefs.write(f'user_pref("marionette.port", {port});\n')
             prefs.write('user_pref("marionette.enabled", true);\n')
+            prefs.write('user_pref("browser.download.folderList", 2);\n')
+            prefs.write('user_pref("browser.download.dir", "/home/enquetes/Exports");\n')
+            prefs.write('user_pref("browser.download.useDownloadDir", true);\n')
+            prefs.write('user_pref("browser.download.alwaysOpenPanel", false);\n')
+            prefs.write('user_pref("browser.helperApps.neverAsk.saveToDisk", "application/json");\n')
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(work / "serveur.crt", work / "serveur.key")
@@ -121,7 +131,8 @@ def main():
         fixture_app.mkdir()
         (fixture_app / "firefox").symlink_to(firefox, target_is_directory=True)
         with patch.object(demarrer, "APP", fixture_app):
-            browser = demarrer.sandbox_browser(work, runtime, os.environ["WAYLAND_DISPLAY"])
+            browser = demarrer.sandbox_browser(work, runtime, os.environ["WAYLAND_DISPLAY"],
+                                                import_dir=imports, export_dir=exports)
         # Test-only localhost Marionette; browser has a fresh profile and no real data.
         log = stack.enter_context((work / "browser.log").open("w+"))
         proc = subprocess.Popen([*browser, "--headless", "-no-remote", "-profile",
@@ -150,7 +161,7 @@ def main():
         stack.callback(sock.close)
         client = Marionette(sock)
         stack.callback(client.stream.close)
-        client.call("WebDriver:NewSession", capabilities={"alwaysMatch": {}})
+        client.call("WebDriver:NewSession", capabilities={"alwaysMatch": {"unhandledPromptBehavior": "ignore"}})
         client.call("WebDriver:Navigate", url=origin + "/")
         if "MODE DÉMONSTRATION" not in client.html():
             raise RuntimeError("Demo page did not load")
@@ -174,6 +185,38 @@ def main():
         if "Créer un coffre" not in client.html():
             raise RuntimeError("Firefox could not load Wiki")
         print("OK: Firefox Wiki", flush=True)
+        client.click('nav a[href="/metadata"]')
+        client.type('#metadata-file', "/home/enquetes/Imports/Exemple.png")
+        client.click("#metadata-submit")
+        deadline = time.monotonic() + 15
+        while "Analyse terminée." not in client.html():
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Firefox metadata analysis did not finish")
+            time.sleep(0.1)
+        html = client.html()
+        if "SHA-256" not in html or "ImageWidth" not in html or "&lt;em&gt;IOZO synthetic metadata&lt;/em&gt;" not in html:
+            raise RuntimeError("Metadata result or literal rendering missing")
+        client.type("#metadata-search", "ImageWidth")
+        html = client.html()
+        if "ImageWidth" not in html or "ImageHeight</td>" in html:
+            raise RuntimeError("Metadata search failed")
+        print("OK: Firefox metadata file selection, local extraction, escaped values and search", flush=True)
+        client.click("#metadata-export")
+        client.call("WebDriver:AcceptAlert")
+        deadline = time.monotonic() + 10
+        exported = exports / "iozo-metadata.json"
+        while not exported.is_file():
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Firefox JSON download did not finish")
+            time.sleep(0.1)
+        payload = json.loads(exported.read_text())
+        if payload["filename"] != "Exemple.png" or payload["tags"]["PNG:ImageWidth"] != 128:
+            raise RuntimeError("JSON export incorrect")
+        print("OK: Firefox JSON export to explicitly shared test folder", flush=True)
+        client.click("#metadata-clear")
+        if "Analyse terminée." in client.html():
+            raise RuntimeError("Metadata clear failed")
+        print("OK: Firefox cleared metadata", flush=True)
         client.call("WebDriver:DeleteSession")
         print("Browser smoke test passed.", flush=True)
 

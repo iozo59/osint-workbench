@@ -189,6 +189,29 @@ class HTTPTests(unittest.TestCase):
                 self.http.slots.release()
         self.assertEqual(self.request("/wiki")[0], 200)
 
+    def test_metadata_access_and_request_guards(self):
+        headers = {"Origin": self.origin, "Content-Type": "application/octet-stream",
+                   "X-CSRF-Token": server.CSRF}
+        with patch.object(server.metadata, "receive_and_analyze") as analyze:
+            self.assertEqual(self.request("/metadata")[0], 200)
+            self.assertEqual(self.request("/metadata.js")[0], 200)
+            self.assertEqual(self.request("/metadata", "POST", b"x", {**headers, "Origin": "null"})[0], 403)
+            self.assertEqual(self.request("/metadata", "POST", b"x", {**headers, "X-CSRF-Token": "bad"})[0], 403)
+            self.assertEqual(self.request("/metadata", "POST", b"x", {**headers, "Content-Type": "text/plain"})[0], 415)
+            self.assertEqual(self.request("/metadata", "POST", b"", headers)[0], 413)
+            self.assertEqual(self.request("/metadata", "POST", b"x", {
+                **headers, "Content-Length": str(server.metadata.MAX_INPUT + 1)})[0], 413)
+            with self.http.metadata_slot:
+                self.assertEqual(self.request("/metadata", "POST", b"x", headers)[0], 503)
+            analyze.assert_not_called()
+            analyze.return_value = {"sha256": "fixture", "size": 1, "tags": {"PNG:Comment": "<em>x</em>"}}
+            status, received, body = self.request("/metadata", "POST", b"x", headers)
+            self.assertEqual(status, 200)
+            self.assertEqual(received["Content-Type"], "application/json; charset=utf-8")
+            self.assertIn(b"PNG:Comment", body)
+            analyze.assert_called_once()
+
+
 
 if __name__ == "__main__":
     unittest.main()

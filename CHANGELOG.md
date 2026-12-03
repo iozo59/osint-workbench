@@ -1,5 +1,12 @@
 # Historique
 
+## 0.2.0-dev — module Métadonnées (2026-12-03)
+
+- Extraction ExifTool locale et isolée : un fichier, arguments fixes, limites, SHA-256, groupes et copies, recherche.
+- Export JSON avec confirmation et dossiers d’échange optionnels ; import en lecture seule.
+- Tests unitaires, HTTP, confinement réel et navigateur Firefox ; aucune utilisation de données d'enquête.
+- Version de développement ; export Markdown, audit approfondi, déploiement et release restent à faire.
+
 ## 0.1.0-dev — correction des formulaires Firefox (2026-12-03)
 
 - Correction du conflit entre Referrer-Policy no-referrer et le contrôle strict Origin sur les navigations POST ; adoption de same-origin, sans accepter les origines nulles ou étrangères.

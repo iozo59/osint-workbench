@@ -62,3 +62,8 @@ venv/
 htmlcov/
 *.swp
 *~
+
+# Explicit local exchange areas and exported metadata
+Imports/
+Exports/
+iozo-metadata*.json

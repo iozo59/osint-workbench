@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Interface locale du projet Enquêtes."""
 import hmac
+import json
 import os
 import re
 import secrets
@@ -14,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import coffres
+import metadata
 from demo import DemoVaults
 
 HOTE, PORT = "127.0.0.1", int(os.environ.get("ENQUETES_PORT", "8447"))
@@ -25,6 +27,8 @@ STYLE = (ICI / "style.css").read_bytes()
 ICONE = (ICI / "enquetes.png").read_bytes()
 MANIFESTE = (ICI / "enquetes.webmanifest").read_bytes()
 WIKI = (ICI / "wiki.html").read_text(encoding="utf-8")
+METADATA = (ICI / "metadata.html").read_text(encoding="utf-8")
+METADATA_JS = (ICI / "metadata.js").read_bytes()
 MESSAGES = {
     "phrase-demo": "Simulation : utilise uniquement la phrase de passe demo.",
     "limite-demo": "Simulation limitée à 20 coffres.",
@@ -41,16 +45,17 @@ MESSAGES = {
 }
 
 def page(contenu, notice="", onglet="coffres", demonstration=False):
-    titre = "Wiki" if onglet == "wiki" else "Coffres"
+    titre = {"coffres": "Coffres", "wiki": "Wiki", "metadata": "Métadonnées"}[onglet]
     courant = ' aria-current="page"'
     navigation = (
         f'<a href="/"{courant if onglet == "coffres" else ""}>Coffres</a>'
+        f'<a href="/metadata"{courant if onglet == "metadata" else ""}>Métadonnées</a>'
         f'<a href="/wiki"{courant if onglet == "wiki" else ""}>Wiki</a>'
     )
     demo_banner = ('<aside class="notice demo" role="note"><strong>MODE DÉMONSTRATION</strong>'
                    '<p>Coffres fictifs en mémoire, aucun chiffrement ni stockage réel. '
                    'Utilise uniquement la phrase de passe <code>demo</code>. '
-                   'Les données disparaissent à la fermeture.</p></aside>') if demonstration else ""
+                   'Les états des coffres disparaissent à la fermeture. Le module Métadonnées effectue une analyse réelle du fichier choisi.</p></aside>') if demonstration else ""
     return f"""<!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -73,6 +78,7 @@ class ServeurLocal(ThreadingHTTPServer):
             raise ValueError("Nombre de connexions invalide")
         self.slots = threading.BoundedSemaphore(max_connections)
         self.operation = threading.Lock()
+        self.metadata_slot = threading.Lock()
         self.demonstration = demonstration
         self.vaults = DemoVaults() if demonstration else coffres
         super().__init__(address, handler)
@@ -124,7 +130,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
                          "default-src 'none'; style-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; "
-                         "base-uri 'none'; frame-ancestors 'none'")
+                         "base-uri 'none'; frame-ancestors 'none'; script-src 'self'; connect-src 'self'")
         if destination:
             self.send_header("Location", destination)
         self.end_headers()
@@ -144,6 +150,11 @@ class Gestionnaire(BaseHTTPRequestHandler):
             return self.repondre(HTTPStatus.OK, ICONE, "image/png")
         if url.path == "/enquetes.webmanifest":
             return self.repondre(HTTPStatus.OK, MANIFESTE, "application/manifest+json")
+        if url.path == "/metadata.js":
+            return self.repondre(HTTPStatus.OK, METADATA_JS, "text/javascript; charset=utf-8")
+        if url.path == "/metadata":
+            return self.repondre(HTTPStatus.OK, page(METADATA.format(csrf=CSRF), onglet="metadata",
+                                                      demonstration=self.server.demonstration))
         if url.path == "/wiki":
             return self.repondre(HTTPStatus.OK, page(WIKI, onglet="wiki", demonstration=self.server.demonstration))
         if url.path != "/":
@@ -160,11 +171,42 @@ class Gestionnaire(BaseHTTPRequestHandler):
         notice = f'<p role="status" class="notice">{MESSAGES[resultat]}</p>' if resultat in MESSAGES else ""
         return self.repondre(HTTPStatus.OK, page(contenu, notice, demonstration=self.server.demonstration))
 
+    def metadata_response(self, status, payload):
+        data = json.dumps(payload, ensure_ascii=True, allow_nan=False).encode("utf-8")
+        return self.repondre(status, data, "application/json; charset=utf-8")
+
+    def post_metadata(self):
+        token = self.headers.get_all("X-CSRF-Token") or []
+        if len(token) != 1 or not hmac.compare_digest(token[0].encode(), CSRF.encode()):
+            return self.metadata_response(HTTPStatus.FORBIDDEN, {"error": "Jeton invalide."})
+        types = self.headers.get_all("Content-Type") or []
+        lengths = self.headers.get_all("Content-Length") or []
+        if self.headers.get_all("Transfer-Encoding") or len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,10}", lengths[0]):
+            return self.metadata_response(HTTPStatus.BAD_REQUEST, {"error": "Requête invalide."})
+        if types != ["application/octet-stream"]:
+            return self.metadata_response(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, {"error": "Type de contenu invalide."})
+        length = int(lengths[0])
+        if not 0 < length <= metadata.MAX_INPUT:
+            return self.metadata_response(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "Fichier vide ou supérieur à 32 Mio."})
+        if not self.server.metadata_slot.acquire(blocking=False):
+            return self.metadata_response(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Une analyse est déjà en cours."})
+        try:
+            result = metadata.receive_and_analyze(self.rfile, length, os.environ.get("XDG_RUNTIME_DIR", ""), self.request.settimeout)
+            return self.metadata_response(HTTPStatus.OK, result)
+        except metadata.MetadataError as error:
+            return self.metadata_response(error.status, {"error": str(error)})
+        except (OSError, ValueError, RecursionError):
+            return self.metadata_response(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": "Analyse impossible."})
+        finally:
+            self.server.metadata_slot.release()
+
     def do_POST(self):
         if (self.headers.get_all("Host") != [f"{HOTE}:{PORT}"]
                 or self.headers.get_all("Origin") != [ORIGINE]
-                or self.path != "/coffres"):
+                or self.path not in ("/coffres", "/metadata")):
             return self.repondre(HTTPStatus.FORBIDDEN)
+        if self.path == "/metadata":
+            return self.post_metadata()
         if self.headers.get_all("Transfer-Encoding"):
             return self.repondre(HTTPStatus.BAD_REQUEST)
         types = self.headers.get_all("Content-Type") or []

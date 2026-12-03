@@ -81,3 +81,25 @@ Correctif : Referrer-Policy same-origin. Le contrôle exact de Host et Origin et
 | Firefox : création de coffre simulé et consultation Wiki | OK |
 
 Le test navigateur est effectué sans fenêtre avec le bundle local de confiance, des données fictives et des certificats temporaires. Il vérifie les interactions, pas le rendu visuel ; la validation manuelle reste à confirmer. Les protections TLS et CSRF n'ont pas été désactivées.
+
+## Module Métadonnées — 2026-12-03
+
+| Contrôle | Résultat |
+|---|---|
+| Suite automatisée complète | 37/37, aucun ignoré |
+| ExifTool 13.55 : extraction réelle sur PNG synthétique, SHA-256 | OK |
+| Groupes, indices de copie, structures JSON, grands entiers | OK |
+| Entrées invalides, taille maximale, indisponibilité des outils | Rejet |
+| Requêtes HTTP : Origin, CSRF, type, taille et exclusion mutuelle | OK |
+| Confinement réel : fichier choisi lisible, non modifiable, fichier témoin non accessible, écriture /tmp refusée, loopback hôte inaccessible | OK |
+| Nettoyage après succès et échec | OK |
+| Firefox : sélection d'un fichier depuis Imports en lecture seule | OK |
+| Firefox : extraction, valeurs HTML affichées littéralement, recherche, effacement | OK |
+| Firefox : export JSON confirmé vers Exports jetable | OK |
+| Construction, vérification des archives et SHA-256 du paquet | OK |
+| Autocontrôle du paquet : mTLS, coffres jetables, Wiki, ExifTool | OK |
+| Déploiement sur le service historique, audit exhaustif, export Markdown | Non réalisés |
+
+Le test de confinement utilise exclusivement des fichiers et un service local de test. L'export est testé dans un profil Firefox éphémère avec sauvegarde automatique vers un dossier dédié jetable ; le dialogue graphique natif de choix de destination reste à confirmer manuellement. Aucun fichier d'enquête ni photographie de l'apprenant n'a été utilisé.
+
+Régression navigateur : `python3 -B tests/smoke_browser.py --firefox-dir /chemin/vers/bundle-firefox`. Le test utilise un profil et des certificats distincts ; les répertoires d'échange sont supprimés après le test.

@@ -1,0 +1,29 @@
+<section class="fiche metadata-upload" aria-labelledby="titre-analyse">
+<h2 id="titre-analyse">Extraire les métadonnées</h2>
+<p>Analyse locale en lecture seule avec ExifTool. Un fichier à la fois, 32 Mio maximum.</p>
+<p>Choisis un fichier autorisé. Sa copie temporaire est supprimée en fin d'analyse. Aucun envoi vers Internet par l'extracteur.</p>
+<form id="metadata-form">
+<input type="hidden" id="metadata-csrf" value="{csrf}">
+<label for="metadata-file">Fichier à analyser</label>
+<input type="file" id="metadata-file" required>
+<button type="submit" id="metadata-submit">Analyser</button>
+<button type="button" class="secondaire" id="metadata-example">Analyser un exemple</button>
+</form>
+<p id="metadata-status" role="status" aria-live="polite"></p>
+</section>
+<section class="fiche metadata-results" id="metadata-results" hidden>
+<h2>Résultats</h2>
+<p>Les valeurs sont des indices déclaratifs, modifiables ou calculés. Elles ne prouvent pas l'identité, l'authenticité ni la date réelle.</p>
+<p>Les balises System et le chemin temporaire sont exclus. L'empreinte porte sur les octets reçus.</p>
+<p id="metadata-summary"></p>
+<code id="metadata-hash"></code>
+<div class="metadata-filters">
+<label>Groupe<select id="metadata-group"><option value="">Tous les groupes</option></select></label>
+<label>Rechercher<input id="metadata-search" type="search" placeholder="Software, GPS, date…"></label>
+<button class="secondaire" type="button" id="metadata-export">Exporter JSON</button>
+<button class="secondaire" type="button" id="metadata-clear">Effacer</button>
+</div>
+<p id="metadata-count" aria-live="polite"></p>
+<div class="metadata-scroll"><table><thead><tr><th>Groupe</th><th>Balise</th><th>Valeur</th></tr></thead><tbody id="metadata-body"></tbody></table></div>
+</section>
+<script src="/metadata.js" defer></script>

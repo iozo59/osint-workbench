@@ -75,6 +75,10 @@ La démonstration lance le serveur HTTPS avec certificat client dans un profil F
 
 Vérifier le bandeau MODE DÉMONSTRATION, déverrouiller COFFRE_TEMOIN avec `demo`, le reverrouiller, créer un autre identifiant fictif avec `demo` et sa confirmation, consulter le Wiki, puis fermer la fenêtre. La simulation ne valide pas le chiffrement ; celui-ci est testé séparément. Ne jamais saisir de vraie phrase de passe dans ce mode.
 
+## Module Métadonnées
+
+Voir [METADATA.md](METADATA.md) pour les dépendances système ExifTool, le pipeline isolé, le test optionnel du paquet et les dossiers d'échange. Le test Firefox inclut la sélection, la recherche, l'affichage littéral et l'export JSON dans un dossier de test.
+
 ## Déploiement
 
 Le dépôt de développement est indépendant de l'application installée. Ne pas remplacer le service existant, ses certificats ou son profil par ces sources tant que les tests et la migration n'ont pas été validés.

@@ -29,6 +29,12 @@ Coffres fictifs en mémoire, sans chiffrement ni montage. Phrase de passe
 de simulation : demo. Ne jamais saisir de vraie phrase de passe.
 Les données fictives disparaissent à la fermeture de la fenêtre.
 
+Métadonnées : ExifTool doit être installé sur le système (avec prlimit et
+Bubblewrap). Le module fonctionne en lecture seule ; les résultats peuvent
+être sensibles. Les variables IOZO_IMPORT_DIR et IOZO_EXPORT_DIR permettent
+de monter des dossiers privés dédiés, le premier en lecture seule.
+Sans ces variables les fichiers restent dans le HOME temporaire.
+
 Logiciels tiers
 Firefox 160.0.1 (Mozilla Public License et licences détaillées dans about:license).
 Code source : https://archive.mozilla.org/pub/firefox/releases/160.0.1/source/

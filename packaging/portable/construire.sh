@@ -27,7 +27,7 @@ curl -qfsSL --proto '=https' --proto-redir '=https' --max-time 20 \
     -o "$stage/payload/LICENCE-gocryptfs.txt" https://raw.githubusercontent.com/rfjakob/gocryptfs/v2.7.0/LICENSE
 cp -- "$project/LICENSE" "$project/THIRD_PARTY.md" "$stage/payload/"
 install -m 700 "$project/src/enquetes" "$stage/payload/enquetes"
-cp -- "$project"/src/web/{server.py,coffres.py,demo.py,style.css,wiki.html,enquetes.png,enquetes.webmanifest} "$stage/payload/web/"
+cp -- "$project"/src/web/{server.py,coffres.py,demo.py,metadata.py,metadata.html,metadata.js,style.css,wiki.html,enquetes.png,enquetes.webmanifest} "$stage/payload/web/"
 cp -- "$here"/{demarrer.py,LISEZ-MOI.txt} "$stage/payload/"
 cat "$here/lanceur.sh" > "$stage/Enquetes-x86_64.run"
 tar -C "$stage/payload" -cf - . >> "$stage/Enquetes-x86_64.run"

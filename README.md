@@ -6,7 +6,7 @@
 
 [Feuille de route](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Développement](docs/DEVELOPMENT.md) · [Sécurité](SECURITY.md) · [Conventions](CONVENTIONS.md) · [Historique](CHANGELOG.md)
 
-`V0.1.0-dev` · `LINUX` · `LOCAL-FIRST` · `GPL-3.0-only`
+`V0.2.0-dev` · `LINUX` · `LOCAL-FIRST` · `GPL-3.0-only`
 
 </div>
 
@@ -29,7 +29,7 @@ Le code initial reprend l'application locale Enquêtes, avec une séparation ent
 | HTTPS avec authentification par certificat client (mTLS) | Code importé |
 | Navigateur dédié via Bubblewrap (version portable) | Code importé |
 | Construction de la distribution portable | Paquet reconstruit, autocontrôle réussi ; release non publiée |
-| Analyse locale des métadonnées (ExifTool) | Prévue, non implémentée |
+| Analyse locale des métadonnées (ExifTool) | Implémentée en développement : recherche, groupes, SHA-256, JSON |
 | Gestion des sources, preuves et chronologie | Prévue |
 
 **Version de développement :** ce dépôt n'est pas encore une distribution prête à l'emploi ni un produit audité pour les investigations sensibles. Voir les [limites de sécurité](SECURITY.md) et le [bilan initial](docs/AUDIT.md).
@@ -44,7 +44,7 @@ cd osint-workbench
 python3 -B -m unittest discover -s tests -v
 ```
 
-**Validation de développement :** 27 tests automatisés réussis, cycle gocryptfs sur données fictives et autocontrôle du paquet portable réussis ([bilan détaillé](docs/TESTS.md)). Le mode de démonstration a démarré dans Firefox isolé. Un test de navigation Firefox automatisé valide les formulaires natifs (création, ouverture, fermeture) et le Wiki ; la validation visuelle manuelle reste à confirmer.
+**Validation de développement :** 37 tests automatisés réussis, cycle gocryptfs sur données fictives et autocontrôle du paquet portable réussis, y compris l'extraction ExifTool ([bilan détaillé](docs/TESTS.md)). Le test Firefox valide les formulaires, le Wiki, le choix du fichier, la recherche, l'affichage littéral et l'export JSON. La validation visuelle manuelle reste à confirmer.
 
 Les tests unitaires et HTTP/TLS utilisent des données fictives et des certificats temporaires. Ils n'utilisent ni un profil personnel ni des coffres existants. Pour démarrer une instance de développement, tester le chiffrement ou préparer le paquet, lire [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
@@ -57,6 +57,10 @@ Après construction du paquet (voir [Développement](docs/DEVELOPMENT.md)) :
 ```
 
 Le mode démonstration utilise un profil Firefox éphémère, un HOME de test et des coffres simulés en mémoire. Utiliser uniquement la phrase de passe fictive `demo`. Aucun chiffrement, montage ou stockage de données d'enquête n'est effectué par le simulateur. Fermer la fenêtre pour terminer. Ne pas confondre ce mode avec le lancement normal ni avec le contrôle gocryptfs réel `--check`.
+
+### Analyse des métadonnées
+
+Le module Métadonnées utilise ExifTool installé localement, dans un bac à sable sans réseau, avec des entrées en lecture seule et des limites de ressources. Il est disponible dans la démonstration ; les coffres restent simulés mais l'analyse est réelle. Voir [le guide d'utilisation](docs/METADATA.md) pour le fichier d'exemple et les dossiers d'échange facultatifs.
 
 ## 04 / Organisation
 

@@ -35,4 +35,4 @@ Le code historique conserve les noms des modules et chemins d'exécution pour li
 
 Le code source ne contient aucune donnée d'investigation. Le stockage de la CLI utilise le dossier Investigations du HOME de l'utilisateur courant (mode 0700) et les montages utilisent XDG_RUNTIME_DIR/enquetes. Le mode de développement et les tests utilisent des répertoires jetables distincts. Les clés TLS restent dans un dossier privé hors dépôt, indiqué par ENQUETES_TLS_DIR ; les paramètres locaux ne sont pas des valeurs versionnées.
 
-La future extraction ExifTool sera un module séparé de la gestion des coffres, avec entrée explicite, résultat structuré et aucune connexion réseau. La politique de rétention des résultats et l'export devront être définis avant de l'associer à un dossier d'enquête.
+Le module ExifTool est séparé de la gestion des coffres : metadata.py reçoit un seul fichier, le traite dans Bubblewrap sans réseau et retourne des balises JSON. metadata.html et metadata.js affichent et filtrent les résultats ; l'export est explicite et local. Les résultats ne sont pas associés à un dossier d'enquête. Voir [METADATA.md](METADATA.md).
